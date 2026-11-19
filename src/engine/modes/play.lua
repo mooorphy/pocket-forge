@@ -5,6 +5,9 @@
 --   F5  start recording: restarts the game from inst:recordOpts() (or the
 --       launch opts); F5 again or the end of the run writes the replay to
 --       tests/replays/<id>-<timestamp>.lua
+-- Only play mode enables save storage and renders music loops in the
+-- background. Losing window focus calls inst:interrupt() (a running
+-- recording is written first, since a replay cannot reproduce it).
 local config = require("src.config")
 local Contract = require("src.core.contract")
 local InputState = require("src.core.input_state")
@@ -13,6 +16,8 @@ local Timestep = require("src.core.timestep")
 local Game = require("src.game")
 local meta = require("src.game.meta")
 local input = require("src.engine.input")
+local storage = require("src.engine.storage")
+local sfx = require("src.engine.audio.sfx")
 local screen = require("src.engine.render.screen")
 local font = require("src.engine.render.font")
 
@@ -70,6 +75,7 @@ function play.load(opts)
         Game.load()
     end
     input.init(Game.actions)
+    storage.enable()
     raw = {}
     seed = opts.seed or os.time()
     launchOpts = opts.gameOpts
@@ -85,6 +91,17 @@ function play.update(dt)
     local t = love.timer.getTime()
     timestep:advance(dt, stepFrame)
     frameMs = (love.timer.getTime() - t) * 1000
+    sfx.update()
+end
+
+function play.focus(hasFocus)
+    if hasFocus or not inst.interrupt then
+        return
+    end
+    if recording then
+        saveRecording()
+    end
+    inst:interrupt()
 end
 
 local function drawOverlay()

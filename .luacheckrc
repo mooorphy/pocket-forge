@@ -6,4 +6,8 @@ exclude_files = { ".rocks/**", "lib/**", "dist/**", "out/**", "examples/**" }
 files["src/core/**/*.lua"] = { std = "luajit" }
 files["src/config.lua"] = { std = "luajit" }
 files["tools/**/*.lua"] = { std = "luajit" }
+-- Game modules that make game-check and busted load without LÖVE.
+files["src/game/check.lua"] = { std = "luajit" }
+files["src/game/platformer/**/*.lua"] = { std = "luajit" }
+files["src/game/levels/**/*.lua"] = { std = "luajit" }
 files["tests/unit/**/*.lua"] = { std = "luajit+busted" }

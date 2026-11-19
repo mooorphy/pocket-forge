@@ -100,7 +100,47 @@ describe("runner", function()
     end)
 end)
 
+describe("bot", function()
+    it("reacts to the snapshot before each step, on top of the timeline", function()
+        local seen = {}
+        local spec = dsl.scenario({
+            frames = 20,
+            input = function(t)
+                t.press("inc", 0)
+            end,
+            -- presses inc on odd frames below 4, then stops
+            bot = function(snap, frame, t)
+                seen[#seen + 1] = snap.frame == frame
+                if snap.n < 4 and frame % 2 == 1 then
+                    t.down("inc")
+                end
+                if snap.n >= 4 then
+                    t.down("stop")
+                end
+            end,
+        })
+        local snap, ok = Runner.run(fakeGame(), spec)
+        assert.is_true(ok)
+        assert.are.equal("stopped", snap.status)
+        assert.are.equal(4, snap.n)
+        for _, matched in ipairs(seen) do
+            assert.is_true(matched)
+        end
+    end)
+end)
+
 describe("contract", function()
+    it("accepts an optional interrupt and rejects a non-function one", function()
+        local game = fakeGame()
+        local inst = game.new(1, {})
+        inst.interrupt = function() end
+        assert.is_true(Contract.checkInstance(inst))
+        inst.interrupt = true
+        local ok, msg = Contract.checkInstance(inst)
+        assert.is_false(ok)
+        assert.matches("instance:interrupt: must be a function when set", msg, 1, true)
+    end)
+
     it("accepts a complete game and instance", function()
         local game = fakeGame()
         assert.is_true(Contract.check(game))

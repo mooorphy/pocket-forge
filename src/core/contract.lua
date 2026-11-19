@@ -115,8 +115,10 @@ function Contract.checkInstance(inst)
             problems[#problems + 1] = ("instance:%s(): missing"):format(method)
         end
     end
-    if inst.recordOpts ~= nil and type(inst.recordOpts) ~= "function" then
-        problems[#problems + 1] = "instance:recordOpts: must be a function when set"
+    for _, method in ipairs({ "recordOpts", "interrupt" }) do
+        if inst[method] ~= nil and type(inst[method]) ~= "function" then
+            problems[#problems + 1] = ("instance:%s: must be a function when set"):format(method)
+        end
     end
     if type(inst.snapshot) == "function" then
         local snap = inst:snapshot()

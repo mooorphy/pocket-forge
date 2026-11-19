@@ -24,7 +24,9 @@ Progress: `docs/progress.md` (newest on top).
 
 Every game implements `docs/contract.md`: `Game.actions`, `Game.new(seed,
 opts)`, `inst:step(input)`, `inst:snapshot()`, `inst:draw()`,
-`Game.scenes`, `Game.bench`. The engine's tools talk only to this contract.
+`Game.scenes`, `Game.bench`; optional `Game.load`, `inst:recordOpts()`,
+`inst:interrupt()` and `src/game/check.lua`. The engine's tools talk only
+to this contract.
 
 ## Commands
 
@@ -34,12 +36,13 @@ opts)`, `inst:step(input)`, `inst:snapshot()`, `inst:draw()`,
 | `make fmt` / `make fmt-check` | Format all Lua with stylua / fail if unformatted |
 | `make lint` | luacheck (`src/core/` may not use `love`) |
 | `make test` | busted unit tests in `tests/unit/` (LuaJIT, no LÖVE) |
+| `make game-check` | The game's content checks (`src/game/check.lua`, LuaJIT) |
 | `make sim` | Headless sim scenarios in `tests/sim/` |
 | `make replays` | Re-run recorded replays in `tests/replays/` |
 | `make shot [SCENE=…] [FRAMES=…]` | Screenshots to `out/shots/` (default: all `Game.scenes`; also `replay:<file>:<frame>`) |
 | `make bench [CASE=…]` | Benchmark `Game.bench` cases, writes `out/bench-<case>.json`, fails over budget |
 | `make sounds` | The game's sounds as WAV to `out/sounds/` |
-| `make check` | fmt-check, lint, shellcheck, test, sim, replays (run by the Stop hook) |
+| `make check` | fmt-check, lint, shellcheck, test, game-check, sim, replays (run by the Stop hook) |
 | `make package` | `dist/game.love` with `build.txt` |
 | `make rocks` | Rebuild the local luacheck/busted tree `.rocks/` |
 
@@ -52,19 +55,26 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
 
 - `main.lua`, `conf.lua`: entry; `conf.lua` reads `src/game/meta.lua` and
   disables window, graphics and audio for `--sim` and `--replay`.
-- `src/config.lua`: engine tunables (resolution, FPS, budgets, audio, debug keys).
+- `src/config.lua`: engine tunables (resolution, FPS, budgets, audio and
+  volume levels, save slots, debug keys).
 - `src/core/`: pure Lua, no `love`, never requires `src.engine` or
   `src.game`: timestep, rng, input state, buttons (gptokeyb mapping),
-  replay codec, runner, sim DSL, contract check, palette, synth, WAV.
+  replay codec, runner, sim DSL (timeline and bots), contract check,
+  palette (preset format with UI roles), synth, music (songs and ambience,
+  incremental), WAV, save (two-slot key/value), volume, sprite kit
+  (material sprites to a colour grid).
 - `src/engine/`: LÖVE-facing and generic: `app` (args, mode dispatch),
-  `input`, `modes/` (play, sim, replay, shot, bench), `render/` (screen,
-  atlas, pixel, font), `audio/sfx`.
+  `input`, `storage` (save files, play mode only), `modes/` (play, sim,
+  replay, shot, bench), `render/` (screen, atlas, pixel, font),
+  `audio/sfx` (effects, background-rendered loops), `ui/` (widgets in the
+  palette's UI roles, dithered fade).
 - `src/game/`: the game. `init.lua` implements the contract; `config.lua`
   holds every game tunable; `palette.lua`, `strings.lua` (all in-game
   text), `sounds.lua` (synth presets); logic modules stay free of `love`
   so busted can test them.
 - `tests/unit/core/` (engine), `tests/unit/game/`, `tests/sim/`, `tests/replays/`.
-- `tools/`: LuaJIT CLI tools. `assets/fonts/`: Silkscreen with its license.
+- `tools/`: LuaJIT CLI tools (sound export, game check). `assets/fonts/`:
+  Silkscreen with its license.
 
 ## Rules
 
@@ -76,6 +86,12 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
 - Engine tunables live in `src/config.lua`, game tunables in
   `src/game/config.lua`; no magic numbers in logic.
 - In-game text lives in `src/game/strings.lua`.
+- Sound and saves go through `src/engine/audio/sfx.lua` and
+  `src/engine/storage.lua`, which do nothing outside play mode. Gameplay
+  and the snapshot never depend on saved data (sims, replays and shots run
+  without it).
+- Anything that animates on screen (blink, bob, fade) is driven by the
+  game's frame counter, never `love.timer`, so shots are reproducible.
 - Vendored libraries go to `lib/` with their license; assets and their
   licenses are listed in `CREDITS.md`.
 - Publishing safety: this repo becomes public with its history. Never put

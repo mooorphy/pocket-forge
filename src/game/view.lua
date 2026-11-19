@@ -7,6 +7,7 @@ local engineConfig = require("src.config")
 local atlas = require("src.engine.render.atlas")
 local pixel = require("src.engine.render.pixel")
 local font = require("src.engine.render.font")
+local ui = require("src.engine.ui.widgets")
 
 local view = {}
 
@@ -119,20 +120,13 @@ local function drawHud(lg, world)
     lg.print(t, engineConfig.VW - 4 - f:getWidth(t), 2)
 end
 
-local function drawEnd(lg, world)
+local function drawEnd(world)
     local title = world.status == "won" and strings.won or strings.lost
-    local w, h = 150, 34
+    local w, h = 150, 38
     local x, y = math.floor((engineConfig.VW - w) / 2), math.floor((engineConfig.VH - h) / 2)
-    lg.setColor(P.panel)
-    lg.rectangle("fill", x, y, w, h)
-    lg.setColor(P.border)
-    lg.rectangle("line", x + 0.5, y + 0.5, w - 1, h - 1)
-    lg.setFont(font.get("bold"))
-    lg.setColor(world.status == "won" and P.mote or P.text)
-    lg.printf(title, x, y + 7, w, "center")
-    lg.setFont(font.get("regular"))
-    lg.setColor(P.dim)
-    lg.printf(strings.again, x, y + 19, w, "center")
+    ui.window(x, y, w, h)
+    ui.centered(title, y + 7, world.status == "won" and P.ui.accent or P.ui.text, "bold")
+    ui.centered(strings.again, y + 21, P.ui.dim)
 end
 
 function view.draw(world)
@@ -142,7 +136,7 @@ function view.draw(world)
     drawActors(lg, world)
     drawHud(lg, world)
     if world.status ~= "running" then
-        drawEnd(lg, world)
+        drawEnd(world)
     end
     lg.setColor(1, 1, 1)
 end

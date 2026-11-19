@@ -8,7 +8,8 @@ local Runner = {}
 -- spec.seed     seed for game.new (default 1)
 -- spec.opts     opts for game.new (default {})
 -- spec.frames   max frames
--- spec.inputAt  function(frame, out) -> raw action table (frame is 0-based)
+-- spec.inputAt  function(frame, out, snapshot) -> raw action table; frame is
+--               0-based, snapshot is the one before this step
 -- spec.check    optional function(snapshot, frame) -> ok, message; every frame
 -- Steps until the snapshot's status leaves "running" or `frames` ran.
 -- Returns the final snapshot, ok, message, instance.
@@ -25,7 +26,7 @@ function Runner.run(game, spec)
         if snap.status ~= "running" then
             break
         end
-        spec.inputAt(frame, raw)
+        spec.inputAt(frame, raw, snap)
         for action, held in pairs(raw) do
             if held and not known[action] then
                 error(("frame %d: unknown action %q"):format(frame, tostring(action)))

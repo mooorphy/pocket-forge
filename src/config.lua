@@ -21,7 +21,16 @@ config.bench = { warmup = 10 } -- frames before measuring starts
 
 config.audio = {
     sampleRate = 22050,
-    volume = 0.3, -- master volume; handheld speakers are loud
+    -- Master volume per level, level 1 is off; handheld speakers are loud.
+    levels = { 0, 0.1, 0.2, 0.3, 0.45 },
+    defaultLevel = 4,
+    renderMsPerFrame = 3, -- background rendering of music loops, per frame
+    renderChunk = 1024, -- samples per rendering step inside that budget
+}
+
+-- Save slots, written alternately (src/core/save.lua).
+config.save = {
+    slots = { "save1.txt", "save2.txt" },
 }
 
 config.ui = {

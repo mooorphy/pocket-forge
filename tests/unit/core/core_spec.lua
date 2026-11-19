@@ -85,16 +85,51 @@ describe("buttons", function()
 end)
 
 describe("palette", function()
-    local P = Palette.build(
-        { dark = "#000000", mid = "#808080", light = "#FFFFFF", red = "#FF0000" },
-        {
-            GREY = { "dark", "mid", "light" },
+    local function preset()
+        return {
+            name = "Test",
+            colors = { dark = "#000000", mid = "#808080", light = "#FFFFFF", red = "#FF0000" },
+            ramps = { GREY = { "dark", "mid", "light" } },
+            ui = {
+                frame = "GREY",
+                fill = "GREY",
+                text = "light",
+                dim = "mid",
+                accent = "red",
+                ink = "dark",
+            },
         }
-    )
+    end
+    local P = Palette.build(preset())
 
     it("converts hex to RGB floats", function()
         assert.are.same({ 1, 0, 0 }, P.red)
         assert.are.equal(128 / 255, P.mid[1])
+        assert.are.equal("Test", P.name)
+    end)
+
+    it("resolves the UI roles to colours and ramps", function()
+        assert.are.equal(P.GREY, P.ui.frame)
+        assert.are.equal(P.red, P.ui.accent)
+        assert.are.equal(P.dark, P.ui.ink)
+    end)
+
+    it("lists every problem in a preset", function()
+        local p = preset()
+        p.colors.shift = "#000000"
+        p.colors.blue = "blue"
+        p.ramps.SHORT = { "dark", "nope" }
+        p.ui.fill = "SHORT"
+        p.ui.dim = "GREY"
+        p.ui.ink = nil
+        local ok, err = pcall(Palette.build, p)
+        assert.is_false(ok)
+        assert.matches('colour "shift": reserved name', err, 1, true)
+        assert.matches('colour "blue": "blue" is not #RRGGBB', err, 1, true)
+        assert.matches('ramp SHORT: unknown colour "nope"', err, 1, true)
+        assert.matches("ui.fill: must name a ramp with at least 3 colours", err, 1, true)
+        assert.matches("ui.dim: must name a colour", err, 1, true)
+        assert.matches("ui.ink: must name a colour", err, 1, true)
     end)
 
     it("shifts along a ramp and clamps at its ends", function()

@@ -28,11 +28,20 @@ the save identity and the window title.
 | `inst:snapshot()` | yes | Plain data (numbers, strings, booleans, nested tables). Must contain `frame` (number) and `status`: `"running"` while the game goes on; any other string (`"won"`, `"lost"`, ...) ends a headless run and a recording. |
 | `inst:draw()` | yes | Draws the current state at 213x160 into the active canvas. Never called headless. |
 | `inst:recordOpts()` | no | Opts that recreate the current situation from scratch (e.g. the current level). F5 restarts the game with them and starts recording. Default: the launch opts. |
+| `inst:interrupt()` | no | Play mode calls it when the window loses focus (on the device also after a wake from sleep); the game pauses a running level. A running recording is written first, since a replay cannot reproduce the interruption. |
 
 The instance owns its whole flow, menus included: the engine only steps and
 draws it. `step` must be deterministic for a given seed, opts and input.
-Sound effects may be played from `step`; `src/engine/audio/sfx.lua` is a
-no-op in headless modes.
+
+Side effects from `step` go through engine modules that do nothing outside
+play mode:
+- `src/engine/audio/sfx.lua`: effects and loops (music, ambience). Loops
+  render in the background during the first frames of play mode.
+- `src/engine/storage.lua`: the save (`storage.openSave()`, `store:get`,
+  `store:set`, `storage.flush(store)`; format in `src/core/save.lua`). In
+  sim, replay, shot and bench it reads nothing and writes nothing, so
+  **gameplay and the snapshot must never depend on saved data**: use it
+  for best times, volume and similar, not for anything a replay would need.
 
 ## Scenes (`make shot`)
 
@@ -91,6 +100,12 @@ return dsl.scenario({
         t.hold("right", 0, 299) -- frames are 0-based and inclusive
         t.press("dash", 30)
     end,
+    bot = function(snapshot, frame, t) -- optional, every frame
+        -- sees the snapshot before this step; holds actions on top of input
+        if snapshot.enemyX and snapshot.enemyX - snapshot.x < 20 then
+            t.down("jump")
+        end
+    end,
     check = function(snapshot, frame) -- optional, every frame
         if snapshot.x > 100 then
             return false, "went through the wall"
@@ -101,6 +116,27 @@ return dsl.scenario({
     end,
 })
 ```
+
+A bot reacts to the game (a boss fight, a moving target) where a fixed
+timeline would break with every tuning change. It only reads the snapshot,
+so whatever it needs must be in it. Shot scenes take no bot: reach a state
+through opts instead.
+
+## Game checks (`make game-check`)
+
+Optional `src/game/check.lua`: pure Lua (no LÖVE; luacheck enforces it),
+returns a function that returns a list of problems:
+
+```lua
+return function()
+    return { { where = "level 2, tile 14,9", reason = "gap too wide for the wyrm" } }
+end
+```
+
+`make game-check` runs it with LuaJIT and fails on any problem; it is part
+of `make check`. Use it for content rules a test would repeat per piece of
+content (every level clearable, every string printable). Without the file
+there is nothing to check.
 
 ## Replays (`make replays`)
 

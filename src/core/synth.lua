@@ -15,7 +15,8 @@ local rng = require("src.core.rng")
 
 local Synth = {}
 
-local function oscillator(wave, phase, duty, noiseValue)
+-- One sample of a waveform at phase 0..1 (also used by src/core/music.lua).
+function Synth.oscillator(wave, phase, duty, noiseValue)
     if wave == "square" then
         return phase < duty and 1 or -1
     elseif wave == "saw" then
@@ -61,7 +62,7 @@ function Synth.render(p, rate)
         else
             env = math.max(0, 1 - (t - attack - sustain) / math.max(decay, 1e-6))
         end
-        samples[i + 1] = oscillator(p.wave, phase, duty, noiseValue) * env * volume
+        samples[i + 1] = Synth.oscillator(p.wave, phase, duty, noiseValue) * env * volume
     end
     return samples
 end

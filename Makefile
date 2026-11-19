@@ -13,7 +13,7 @@ OPTS ?=
 SEED ?=
 FRAMES ?=
 
-.PHONY: run fmt fmt-check lint test sim replays sounds shot bench check package shellcheck rocks
+.PHONY: run fmt fmt-check lint test game-check sim replays sounds shot bench check package shellcheck rocks
 
 # OPTS="key=value ..." are passed to the game's new(seed, opts).
 run:
@@ -30,6 +30,10 @@ lint:
 
 test:
 	$(BUSTED)
+
+# The game's content checks (src/game/check.lua), pure LuaJIT.
+game-check:
+	$(LUAJIT) tools/game_check.lua
 
 sim:
 	"$(LOVE_BIN)" . --sim all
@@ -48,7 +52,7 @@ bench:
 	@mkdir -p out
 	"$(LOVE_BIN)" . --bench "$(CASE)"
 
-check: fmt-check lint shellcheck test sim replays
+check: fmt-check lint shellcheck test game-check sim replays
 
 package:
 	@mkdir -p dist

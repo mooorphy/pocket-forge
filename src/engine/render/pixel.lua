@@ -1,5 +1,6 @@
--- Pixel helpers for procedural sprites: Bayer dither, a position hash and a
--- writable ImageData that takes palette colours.
+-- Pixel helpers for procedural sprites: Bayer dither, a position hash, a
+-- writable ImageData that takes palette colours and the conversion of a
+-- src/core/sprite_kit.lua colour grid.
 local bit = require("bit")
 
 local band = bit.band
@@ -53,6 +54,20 @@ function pixel.image(w, h)
         return a > 0
     end
     return img
+end
+
+-- { w, h, [y * w + x + 1] = rgb or false } -> ImageData.
+function pixel.fromGrid(grid)
+    local data = love.image.newImageData(grid.w, grid.h)
+    for y = 0, grid.h - 1 do
+        for x = 0, grid.w - 1 do
+            local c = grid[y * grid.w + x + 1]
+            if c then
+                data:setPixel(x, y, c[1], c[2], c[3], 1)
+            end
+        end
+    end
+    return data
 end
 
 return pixel
