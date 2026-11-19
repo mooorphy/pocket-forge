@@ -1,0 +1,148 @@
+# Plan
+
+pocket-forge is a public GitHub template repo for making small 2D games with
+Claude Code that run on an Anbernic RG35XX SP handheld. It is extracted once
+from a private predecessor game (LÖVE 11.5 / Lua platformer) that already runs
+on the device. Settled on 2026-11-19.
+
+Predecessor details (source path, file inventory, names that must never appear
+here) live in `docs/local/predecessor.md`. That file is excluded from git via
+`.git/info/exclude` and never committed.
+
+## Goal
+
+A friend clicks "Use this template", opens Claude Code and runs
+`/new-game "a fishing game where the rare fish only bite at dusk"`. A short
+grill refines the idea, Claude builds the game milestone by milestone, and the
+result runs on an RG35XX SP from the Ports menu. A demo game, **Lumen**, ships
+as the worked example.
+
+## Decisions
+
+| # | Topic | Decision |
+|---|---|---|
+| 1 | Repo model | GitHub template repo, one game per repo. Friend uses "Use this template", opens Claude Code, runs `/new-game`. |
+| 2 | Genre scope | Any 2D genre on a genre-neutral shared core. The demo platformer is one example; other genres get new gameplay modules on the same core, guided by a doc on adding a genre. |
+| 3 | Audience | Non-coders on macOS with Claude Code and an RG35XX SP. macOS first-class, Linux best-effort, Windows unsupported. Claude does all coding; friends judge by playing. |
+| 4 | Device scope | Guaranteed: RG35XX SP on muOS, PortMaster port, deploy over Wi-Fi SSH and SD card. Other H700 devices (RG35XX 2024, Plus, H, 40XX) documented as likely working but untested. |
+| 5 | Autonomy | Friend chooses in the grill: (a) milestones with screenshot check-ins (default: build a milestone, `make check`, show screenshots and "try it: make run", ask "next?") or (b) fully autonomous to the end (opt-in, labelled risky). |
+| 6 | Grill source | Own self-contained skill in the repo (`.claude/skills/new-game/`), no plugin dependency. |
+| 7 | Art | Procedural pixel art in Lua from a palette, one atlas, no image files. The grill offers 3-4 palette presets or a custom palette. PNG import is a possible later addition, not now. |
+| 8 | Language | Code, comments, docs in English. In-game text in one language per game, asked by the grill, default English. All in-game text in the game's `strings.lua`. The font must cover the chosen language (Silkscreen covers Latin-1). |
+| 9 | Core API | A small **game contract** every game implements: `new(seed, opts)`, `step(actions)`, `snapshot()` (for sim asserts), shot scenes, a bench sweep hook. Sim DSL, replay codec, shot mode and bench talk only to this contract, never to game internals. |
+| 10 | Demo scope | Lean: 2 creatures with one distinct ability each, 3 levels, the third ends in a 2-phase boss. Light motes as collectible and score. Save, title, select, pause, win, game over, credits. |
+| 11 | Device extras | Always in: sleep/wake handling, gamepad + gptokeyb input merge, PortMaster port, SSH/SD deploy, device logs, device bench, muOS catalogue art. Optional **gift mode** (off by default, the grill asks "is this a gift handheld?"): kiosk settings, boot logo and shutdown screen rendered from the game's palette, card image backup/restore, standby artwork. |
+| 12 | Relation to the predecessor | One-time extraction, fresh git history. The predecessor stays private and untouched. Later device lessons are ported by hand when useful. |
+| 13 | Demo theme | Night forest whose lights went out. **Wisp-fox**: small, fast, ability = short dash through gaps and enemies. **Moth-wyrm**: bigger, slower, ability = glide over wide pits. Boss: a shadow beast that swallows light; phase 2 darkens the arena and the motes light the way. |
+| 14 | Demo palette | Ink black and deep violet/teal for forest and sky, warm gold/amber for every light source and the motes, one cool accent for the creatures. Ships as one of the palette presets. |
+| 15 | Hosting, license | Public GitHub repo under the developer's account, marked as template repository. MIT for code; Silkscreen stays SIL OFL 1.1 with its license file. |
+| 16 | Setup | `/setup` skill plus `make doctor`. Doctor checks every prerequisite; `/setup` installs Homebrew packages, downloads LÖVE 11.5 to `/Applications/love.app` and clears the quarantine flag, builds `.rocks`, then walks the device part (muOS version, PortMaster, enable SSH, find IP, macOS Local Network permission, first test deploy). Re-runnable. `/new-game` refuses to start until doctor is green. |
+| 17 | Demo fate | Layout: `src/core` and `src/engine` (generic), `src/game` (content). `/new-game` moves the demo to `examples/lumen/` as read-only reference (excluded from packaging, lint and check), then builds `src/game` fresh. Friends can remove `examples/` with one command. |
+| 18 | Grill tree | Must settle: pitch, core loop, controls on the 7 buttons (D-pad, A, B, X, Y, Start, Select), player character(s), win/lose, structure (levels/rounds/endless), session length (3-15 min), difficulty, palette preset and mood, music/sfx mood, in-game language, title, gift mode, autonomy mode. A feasibility gate steers away from what device or engine can't do (3D, online, huge worlds) and from recreating existing commercial games (names, characters, look). Rounds of max 4 questions, each with a recommended answer so "accept all" works; target 3-5 rounds. |
+| 19 | Game docs | The grill writes `docs/game.md` (spec) and `docs/milestones/m<n>.md`; `docs/progress.md` tracks state. `CLAUDE.md` has a fixed engine/hardware part (Lua 5.1, 60 Hz fixed timestep, budgets, input action layer, no `love` in core) and a game part that `/new-game` fills. Hooks stay: format + lint on edit, `make check` on stop, edits outside the repo blocked. |
+| 20 | Names | Repo `pocket-forge`, demo game `Lumen`. |
+| 21 | Build plan | `~/workspace/pocket-forge`, fresh `git init`, 5 milestones (below), each spec'd in `docs/milestones/` and implemented plan-first with an OK. |
+| 22 | Acceptance | Before going public: `/new-game` end to end with two non-platformer prompts (the fishing-at-dusk example and one top-down idea), both playable on the SP via the Ports menu; `/setup` from zero in a fresh macOS user account; grep/secret scan for predecessor and personal data (word list in `docs/local/predecessor.md`). |
+| 23 | Engine updates | None for now (YAGNI). Template copies are independent; a CHANGELOG records device lessons. An `/update-engine` skill only if actually needed later. |
+| 24 | Skills | Six skills in `.claude/skills/`, no prefix, listed in the README as the friend's journey: `/setup`, `/new-game` (grill, spec, milestones, autonomy choice), `/milestone <n>`, `/playtest`, `/perf`, `/deploy`. The predecessor's bootstrap command is dropped. Bench output names come from the contract (the predecessor's perf command read a stale path built from level and character). |
+
+## Milestones
+
+1. **M1 Core + contract + tools** (`docs/milestones/m1.md`). Extract the
+   generic core, define the game contract, rebuild sim/replay/shot/bench on
+   it, keep the hooks, Makefile, lint, tests, `make check`. A trivial stub
+   game proves the contract.
+2. **M2 Lumen.** Platformer engine as the demo's gameplay modules (from the
+   predecessor's world and level builder, stripped of its content), 2
+   creatures, 3 levels, 2-phase boss, palette, screens, sounds, music, sims,
+   replays.
+3. **M3 Device.** Port files, launcher, gptokeyb mapping, deploy SSH/SD,
+   device logs, device bench, catalogue art, sleep/wake, input merge,
+   optional gift mode.
+4. **M4 Friend journey.** `/setup` + `make doctor`, `/new-game` grill,
+   `/milestone`, `/playtest`, `/perf`, `/deploy`, README, CLAUDE.md template,
+   "adding a genre" doc, palette presets, `examples/` handling.
+5. **M5 Dogfood + publish.** Acceptance from decision 22, LICENSE and git
+   author, then publish (push only after the developer's explicit yes).
+
+## Publishing safety (every milestone)
+
+Git history goes public as is, so every commit must already be clean:
+- No predecessor names, characters, slogans, customer data, personal names,
+  e-mail addresses, home directory paths or real IP addresses in any
+  tracked file or commit message. Example IPs use the documentation range
+  (`192.0.2.x`).
+- The word list for the scan lives in `docs/local/predecessor.md`; run the
+  scan before each commit, not only in M5.
+- The git author for this repo must be set to the public identity before the
+  first commit (open item, see M1).
+
+## Engine rules (go into `CLAUDE.md` in M1)
+
+- LÖVE 11.5, Lua 5.1/LuaJIT only (no `//`, `<const>`, bitwise operators,
+  `utf8`; use `bit`).
+- Internal resolution 213x160, integer 3x scale on 640x480.
+- Fixed 60 Hz timestep; no randomness without an explicit seed; visual-only
+  effects may use a separate RNG.
+- Gameplay reads only the input action layer; new actions are appended (the
+  order is the replay bitmask).
+- `src/core` must not reference `love` (luacheck enforces it).
+- Tunables live in config files, never inline; budgets there too.
+- One texture atlas, quads, batched primitives, no heavy shaders, no
+  per-frame allocations in hot paths. Treat the device CPU as ~10x slower
+  than the dev Mac. No per-device code paths.
+- Definition of done: `make check` passes; sims added/updated; replays
+  re-recorded if physics changed on purpose; `make shot` reviewed when
+  visuals change; `docs/progress.md` updated.
+- Commit only when the developer asks; never push without an explicit yes.
+
+## Device facts and lessons (reference for M3)
+
+From the predecessor's docs; verify against the device before relying on them.
+
+- LÖVE runtime on device: 11.5.0 from PortMaster `love_11.5`, OpenGL ES 3.2
+  on the Mali-G31. Confirmed on the SP only.
+- Launcher: standard PortMaster `control.txt`; writes `log.txt`; saves in the
+  port folder via `XDG_DATA_HOME`; sets device env vars; skips gptokeyb when
+  a `kiosk` marker file exists. A second launcher runs the bench from
+  `bench.cfg`.
+- Port metadata: `port.json`, `catalogue.txt`. gptokeyb mapping: A=x, B=z,
+  X=v, Y=c, Start=return, Select=rshift, D-pad = arrows.
+- Catalogue box art 288x384. Boot logo 640x480 24-bit BMP (own encoder; LÖVE
+  has no BMP encoder). Shutdown/reboot PNGs go into the muOS theme. muOS ships
+  one image per model; changing the theme restores the muOS boot logo.
+- Kiosk script: sets `startup=last`, idle_sleep 600, idle_display 0, disables
+  the screenshot hotkey, moves `osf.json` and `overlay.json` aside, swaps the
+  boot logo. muOS settings via `GET_VAR` / `SET_VAR_DURABLE`.
+- Budgets: 12 ms average, 14 ms p95, 40 draw calls. The predecessor measured
+  ~9 ms average and 17-21 draws on the SP. Startup 2.6 s, of which 1.96 s is
+  sound generation (worth caching or generating lazily).
+- Input arrives both as gamepad events (`muOS-Keys`) and as gptokeyb keys
+  within ~1 ms; the input layer must merge them per frame. Start arrives only
+  as gamepad `start`.
+- muOS sleep on the H700 is a userspace sleep: the game keeps running at full
+  speed in the dark. Poll `/run/muos/recent_wake`, pause, throttle, pause
+  audio. PipeWire makes odd noises after wake if the stream keeps running.
+  Monotonic time stops during suspend, so detect wake via wall-clock gaps.
+- Never kill `muhotkey` on its own: it silently disables sleep, lid and the
+  power button. Use `HOTKEY restart`. Holding power only sleeps.
+- macOS Terminal/iTerm needs the Local Network permission, otherwise SSH
+  fails with the system message "No route to host".
+- The SP has no `scp`; use rsync.
+- Remote launch over SSH does not work (the muOS frontend owns the display);
+  start games from the Ports menu.
+- The SP framebuffer `/dev/fb0` (BGRA) can be read over SSH for checks.
+- Scripts use `LOVE_BIN`, not a shell alias.
+- Device prerequisite: muOS (tested with 2606) with PortMaster.
+
+## Toolchain a fresh Mac needs (reference for M4)
+
+- LÖVE 11.5 downloaded by hand to `/Applications/love.app`, then
+  `xattr -dr com.apple.quarantine /Applications/love.app` (the Homebrew cask
+  is disabled).
+- Homebrew: `luajit`, `luarocks`, `stylua`, `shellcheck`, `jq` (hooks use
+  jq). Homebrew `lua` is 5.5 and breaks luacheck: lint and tests run on
+  LuaJIT with luacheck and busted in a gitignored `.rocks/` tree
+  (`make rocks`).
+- Built into macOS: zip, git, rsync, ssh, diskutil, gzip, shasum.
+- Optional (gift mode card checks): `f3`.

@@ -1,0 +1,111 @@
+local Timestep = require("src.core.timestep")
+local InputState = require("src.core.input_state")
+local Buttons = require("src.core.buttons")
+local Palette = require("src.core.palette")
+local rng = require("src.core.rng")
+
+describe("timestep", function()
+    it("runs whole steps and keeps the remainder", function()
+        local ts = Timestep.new(60, 5)
+        local steps = ts:advance(2.5 / 60, function() end)
+        assert.are.equal(2, steps)
+        assert.is_true(math.abs(ts.acc - 0.5 / 60) < 1e-9)
+    end)
+
+    it("caps catch-up steps after a hitch", function()
+        local ts = Timestep.new(60, 5)
+        assert.are.equal(5, ts:advance(1, function() end))
+    end)
+end)
+
+describe("input state", function()
+    it("reports pressed and released for one frame only", function()
+        local s = InputState.new({ "jump", "left" })
+        s:update({ jump = true })
+        assert.is_true(s:pressed("jump"))
+        s:update({ jump = true })
+        assert.is_false(s:pressed("jump"))
+        assert.is_true(s:down("jump"))
+        s:update({})
+        assert.is_true(s:released("jump"))
+        assert.is_false(s:any())
+    end)
+
+    it("ignores names the game did not declare", function()
+        local s = InputState.new({ "left" })
+        s:update({ left = true, other = true })
+        assert.is_true(s:down("left"))
+        assert.is_nil(s:down("other"))
+    end)
+end)
+
+describe("rng", function()
+    it("matches mulberry32 bit for bit", function()
+        local r = rng.mulberry32(7)
+        assert.are.equal(0.011704753153026104, r())
+        assert.are.equal(0.06195825757458806, r())
+        assert.are.equal(0.97690763277933, r())
+        assert.are.equal(0.2604658124037087, rng.mulberry32(99)())
+    end)
+end)
+
+describe("buttons", function()
+    it("derives keys and pad buttons from the action list", function()
+        local b = Buttons.bind({ { "jump", "a" }, { "confirm", "a", "start" } })
+        assert.are.same({ "jump", "confirm" }, b.names)
+        assert.are.same({ "x", "space" }, b.keys.jump)
+        assert.are.same({ "x", "space", "return", "escape" }, b.keys.confirm)
+        assert.are.same({ "a", "start" }, b.pads.confirm)
+    end)
+
+    it("uses the gptokeyb mapping as the first key of every button", function()
+        local gptk = {
+            a = "x",
+            b = "z",
+            x = "v",
+            y = "c",
+            start = "return",
+            select = "rshift",
+            up = "up",
+            down = "down",
+            left = "left",
+            right = "right",
+        }
+        for _, button in ipairs(Buttons.LIST) do
+            assert.are.equal(gptk[button], Buttons.KEYS[button][1], button)
+            assert.is_string(Buttons.PAD[button], button)
+        end
+    end)
+
+    it("rejects unknown buttons", function()
+        assert.has_error(function()
+            Buttons.bind({ { "jump", "l1" } })
+        end)
+    end)
+end)
+
+describe("palette", function()
+    local P = Palette.build(
+        { dark = "#000000", mid = "#808080", light = "#FFFFFF", red = "#FF0000" },
+        {
+            GREY = { "dark", "mid", "light" },
+        }
+    )
+
+    it("converts hex to RGB floats", function()
+        assert.are.same({ 1, 0, 0 }, P.red)
+        assert.are.equal(128 / 255, P.mid[1])
+    end)
+
+    it("shifts along a ramp and clamps at its ends", function()
+        assert.are.equal(P.light, P.shift(P.mid, 1))
+        assert.are.equal(P.dark, P.shift(P.mid, -5))
+        assert.are.equal(P.red, P.shift(P.red, 1))
+    end)
+
+    it("rejects malformed colours", function()
+        assert.has_error(function()
+            Palette.rgb("red")
+        end)
+    end)
+end)

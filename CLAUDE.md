@@ -1,0 +1,105 @@
+# pocket-forge
+
+A template for small 2D games (LÖVE 11.5 / Lua) that run on an Anbernic
+RG35XX SP handheld. Claude writes all code; the player judges by playing.
+Plan and decisions: `docs/plan.md`. Milestone specs: `docs/milestones/`.
+Progress: `docs/progress.md` (newest on top).
+
+## Engine and hardware (fixed)
+
+- LÖVE 11.5, Lua 5.1/LuaJIT only: no `//`, `<const>`, bitwise operators or
+  `utf8`. Use the `bit` library for integer math.
+- Internal resolution 213x160, integer 3x scale on the 640x480 screen.
+- Fixed 60 Hz timestep everywhere. No randomness without an explicit seed
+  (`src/core/rng.lua`); visual-only effects may use a separate RNG.
+- Target: RG35XX SP (Allwinner H700, 4x A53, Mali-G31, 1 GB RAM) on muOS as
+  a PortMaster port. Treat the CPU as ~10x slower than the dev Mac. No
+  per-device code paths.
+- Buttons: D-pad, A, B, X, Y, Start, Select. Input arrives as gamepad
+  events and as gptokeyb keys; `src/engine/input.lua` merges both.
+- One texture atlas, quads, batched primitives, no heavy shaders, no
+  per-frame allocations in hot paths. Budgets in `src/config.lua`.
+
+## Game contract
+
+Every game implements `docs/contract.md`: `Game.actions`, `Game.new(seed,
+opts)`, `inst:step(input)`, `inst:snapshot()`, `inst:draw()`,
+`Game.scenes`, `Game.bench`. The engine's tools talk only to this contract.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `make run [OPTS="k=v ..."] [SEED=n]` | Play. F1 debug overlay, F5 toggles replay recording |
+| `make fmt` / `make fmt-check` | Format all Lua with stylua / fail if unformatted |
+| `make lint` | luacheck (`src/core/` may not use `love`) |
+| `make test` | busted unit tests in `tests/unit/` (LuaJIT, no LÖVE) |
+| `make sim` | Headless sim scenarios in `tests/sim/` |
+| `make replays` | Re-run recorded replays in `tests/replays/` |
+| `make shot [SCENE=…] [FRAMES=…]` | Screenshots to `out/shots/` (default: all `Game.scenes`; also `replay:<file>:<frame>`) |
+| `make bench [CASE=…]` | Benchmark `Game.bench` cases, writes `out/bench-<case>.json`, fails over budget |
+| `make sounds` | The game's sounds as WAV to `out/sounds/` |
+| `make check` | fmt-check, lint, shellcheck, test, sim, replays (run by the Stop hook) |
+| `make package` | `dist/game.love` with `build.txt` |
+| `make rocks` | Rebuild the local luacheck/busted tree `.rocks/` |
+
+Toolchain: Homebrew `lua` is 5.5 and breaks luacheck, so lint and tests run
+on LuaJIT with luacheck and busted in the gitignored `.rocks/` tree. The
+Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
+(override via env).
+
+## Layout
+
+- `main.lua`, `conf.lua`: entry; `conf.lua` reads `src/game/meta.lua` and
+  disables window, graphics and audio for `--sim` and `--replay`.
+- `src/config.lua`: engine tunables (resolution, FPS, budgets, audio, debug keys).
+- `src/core/`: pure Lua, no `love`, never requires `src.engine` or
+  `src.game`: timestep, rng, input state, buttons (gptokeyb mapping),
+  replay codec, runner, sim DSL, contract check, palette, synth, WAV.
+- `src/engine/`: LÖVE-facing and generic: `app` (args, mode dispatch),
+  `input`, `modes/` (play, sim, replay, shot, bench), `render/` (screen,
+  atlas, pixel, font), `audio/sfx`.
+- `src/game/`: the game. `init.lua` implements the contract; `config.lua`
+  holds every game tunable; `palette.lua`, `strings.lua` (all in-game
+  text), `sounds.lua` (synth presets); logic modules stay free of `love`
+  so busted can test them.
+- `tests/unit/core/` (engine), `tests/unit/game/`, `tests/sim/`, `tests/replays/`.
+- `tools/`: LuaJIT CLI tools. `assets/fonts/`: Silkscreen with its license.
+
+## Rules
+
+- Gameplay reads only the action layer (`InputState`), never raw keys or
+  buttons. New actions are appended to `Game.actions` (the order is the
+  replay bitmask).
+- `src/core/` must not reference `love` (luacheck enforces it) and must not
+  require `src.engine` or `src.game` (a unit test enforces it).
+- Engine tunables live in `src/config.lua`, game tunables in
+  `src/game/config.lua`; no magic numbers in logic.
+- In-game text lives in `src/game/strings.lua`.
+- Vendored libraries go to `lib/` with their license; assets and their
+  licenses are listed in `CREDITS.md`.
+- Publishing safety: this repo becomes public with its history. Never put
+  personal names, e-mail addresses, home directory paths, real IPs or
+  content from other projects into tracked files or commit messages.
+
+## Definition of done (every change)
+
+1. `make check` passes.
+2. Relevant sim scenarios added or updated; replays re-recorded if gameplay
+   changed on purpose.
+3. If visuals changed: `make shot`, open the PNGs and review them.
+4. `docs/progress.md` updated.
+
+## Workflow
+
+- Hooks (`.claude/settings.json`): `.lua` edits are formatted and linted
+  immediately; edits outside the repo are blocked; on stop, `make check`
+  runs when the tree has changes.
+- Commit only when the developer asks; never push without an explicit yes.
+
+## Game: stub
+
+Placeholder until Milestone 2 replaces it with the demo game Lumen. One
+screen: move with the D-pad, dash with A, collect 3 seeded motes before 20 s
+run out; Start or A restarts after the end. Logic in `src/game/world.lua`,
+drawing in `src/game/view.lua`.
