@@ -119,7 +119,9 @@ A small platformer in a night forest (spec: `docs/milestones/m2.md`). One
 creature, the wisp-fox, a cute chibi monster: A jumps, the D-pad runs, B
 is an air dash that defeats enemies, Down ducks (Left/Right crawls). Motes
 are the score, lanterns are checkpoints, the great lantern ends a level;
-thorns, pits, crawlers and flutter-shades cost hearts.
+thorns, pits, crawlers, flutter-shades and falling thorn pods cost
+hearts. Glowing leaves move on a path and carry the fox; crumbling
+branches fall 0.4 s after a landing and regrow.
 
 Phase C state: no title or menus yet, the game starts straight in level 1
 (`src/game/levels/edge.lua`); A or Start restarts after the end.
@@ -130,9 +132,11 @@ the vertical development level (`levels/climb.lua`, 2.5 screens high, for
 the camera and the vertical backdrop).
 
 - `src/game/platformer/`: genre modules without Lumen content (physics with
-  dash and crouch, level builder, reach and reachability graph, level
-  check, camera on both axes
-  with dead zone and look-down). Pure.
+  dash, crouch and riding platform entities `L.plats`, `platforms.lua`
+  for movers and crumblers, level builder, reach and reachability graph,
+  level check, camera on both axes with dead zone and look-down). Pure.
+  The world moves platforms before the physics step; the level check
+  paints them as one-way tiles along their whole path.
 - `src/game/levels/`: level definitions, `entities.lua` (Lumen's builder
   helpers), `init.lua` (registry, build). Pure.
 - `src/game/art/`: generated art as colour grids (palette roles, tiles,
@@ -140,13 +144,21 @@ the camera and the vertical backdrop).
   `pose.lua`, `sheet` for the one atlas). Pure.
 - `src/game/world.lua`: Lumen's rules; `anim.lua`: the creature's frame
   from physics and events, `fx.lua`: event particles with their own seeded
-  RNG, both updated in `step` (pure); `view.lua`: drawing
-  from the atlas (one static tile batch per level); `check.lua`: every
+  RNG, both updated in `step` (pure); `ambient.lua`: fireflies, spores
+  and falling leaves as a pure function of frame and camera (own seed);
+  `view.lua`: drawing from the atlas (one static tile batch per level)
+  and the light map (a canvas of the palette's `night` with LAMP/COLD/GLADE pools
+  drawn in "lighten", multiplied over the scene before the HUD; pools in
+  `art/light.lua`, radii in `config.light`); `check.lua`: every
   level passes the level check; `config.lua`: creatures are data (a list
   with one entry), `config.anim` the animation timing.
 - Sims in `tests/sim/` use reactive bots (`tests/sim/lib/bots.lua`) that
   read positions from the snapshot, so they survive physics tuning;
-  `bots.route` runs a level along jump columns, duck ranges and stomps.
+  `bots.route` runs a level along jump columns, duck ranges and stomps;
+  `bots.ride` (leaves), `bots.waitPods`, `bots.pitShade` and
+  `bots.waitThen` cover the challenge entities (snapshot `plats`, `pods`).
+  The test level's lanterns 5 to 9 are the challenge lab: leaf ferry and
+  lift, crumbling bridge, pods, enemy combos, low-shade corridor.
   `make game-check` proves reachability on a graph of simulated moves
   (`platformer/reach_graph.lua`): goal, checkpoints, every mote, no dead
   ends, `b.cache` regions only with the dash. Moves are sampled, so a

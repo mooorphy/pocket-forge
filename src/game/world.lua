@@ -1,19 +1,24 @@
 -- Lumen's rules (pure, no love): one creature in one level. Motes, lantern
--- checkpoints, the great lantern as goal, thorns, pits, crawlers and
--- flutter-shades, hearts with invulnerability after a hit.
+-- checkpoints, the great lantern as goal, thorns, pits, crawlers,
+-- flutter-shades, glowing leaves and crumbling branches (platform
+-- entities, platformer/platforms.lua), falling thorn pods, hearts with
+-- invulnerability after a hit.
 --
 -- Each step fills self.events[1..self.eventCount] with { type, x, y } for
 -- sound and effects; the tables are reused between steps. Types: jump,
 -- dash, land, mote, checkpoint, stomp, defeat (dash hit), hurt, fall,
--- respawn, goal, lost.
+-- respawn, goal, lost, crumble (a branch starts shaking), break (it
+-- falls), regrow (a branch or pod is back), podDrop, shatter (a pod hit
+-- the floor or the creature).
 local engineConfig = require("src.config")
 local config = require("src.game.config")
 local levels = require("src.game.levels")
 local LB = require("src.game.platformer.level_builder")
 local Physics = require("src.game.platformer.physics")
+local Platforms = require("src.game.platformer.platforms")
 local Camera = require("src.game.platformer.camera")
 
-local floor = math.floor
+local floor, abs, min = math.floor, math.abs, math.min
 
 local World = {}
 World.__index = World
@@ -58,9 +63,22 @@ function World.new(levelId, creatureId, opts)
         eventCount = 0,
         thornBox = { x = 0, y = 0, w = config.thorn.w, h = config.thorn.h },
     }, World)
+    L.plats = {}
     for _, e in ipairs(L.entities) do
         if e.kind == "mote" then
             self.moteTotal = self.moteTotal + 1
+        elseif e.platform then
+            Platforms.init(e)
+            L.plats[#L.plats + 1] = e
+        elseif e.pod then
+            e.state, e.t, e.vy, e.floorY = "hang", 0, 0, nil
+            local tx = floor((e.x + e.w / 2) / L.T)
+            for ty = floor(e.homeY / L.T) + 1, L.H - 1 do
+                if LB.isFloor(LB.tileAt(L, tx, ty)) then
+                    e.floorY = ty * L.T
+                    break
+                end
+            end
         end
     end
     local k = opts and opts.checkpoint or 0
@@ -215,10 +233,68 @@ function World:contact(e)
     end
 end
 
+local POD_HURTS = { hang = true, wobble = true, drop = true }
+
+function World:shatter(e)
+    e.state, e.t, e.vy = "gone", 0, 0
+    self:emit("shatter", e.x + e.w / 2, e.y + e.h)
+end
+
+-- A thorn pod: wobbles when the creature comes near below it, drops,
+-- shatters on the floor or the creature, grows back.
+function World:updatePod(e, dt)
+    local c, p = config.pod, self.player
+    e.t = e.t + dt
+    if e.state == "hang" then
+        if abs(p.x + p.w / 2 - (e.x + e.w / 2)) < c.trigger and p.y > e.y then
+            e.state, e.t = "wobble", 0
+        end
+    elseif e.state == "wobble" then
+        if e.t >= c.wobble then
+            e.state, e.t, e.vy = "drop", 0, 0
+            self:emit("podDrop", e.x + e.w / 2, e.y)
+        end
+    elseif e.state == "drop" then
+        e.vy = min(c.maxFall, e.vy + c.gravity * dt)
+        e.y = e.y + e.vy * dt
+        if e.floorY and e.y + e.h >= e.floorY then
+            e.y = e.floorY - e.h
+            self:shatter(e)
+        elseif e.y > self.levelH then
+            e.state, e.t = "gone", 0
+        end
+    elseif e.state == "gone" then
+        if e.t >= c.regrow then
+            e.state, e.t, e.y = "grow", 0, e.homeY
+            self:emit("regrow", e.x + e.w / 2, e.y)
+        end
+    elseif e.t >= c.grow then
+        e.state, e.t = "hang", 0
+    end
+    if POD_HURTS[e.state] and overlap(p, e) then
+        self:hurt(e.x + e.w / 2)
+        if e.state == "drop" then
+            self:shatter(e)
+        end
+    end
+end
+
+function World:updatePlatforms(dt)
+    local t = self.frame / engineConfig.FPS
+    for _, e in ipairs(self.level.plats) do
+        local what = Platforms.update(e, t, dt, self.player, config.crumble)
+        if what then
+            self:emit(what, e.x + e.w / 2, e.y)
+        end
+    end
+end
+
 function World:updateEntities(dt)
     local p = self.player
     for _, e in ipairs(self.level.entities) do
-        if e.enemy and e.alive then
+        if e.pod then
+            self:updatePod(e, dt)
+        elseif e.enemy and e.alive then
             if e.kind == "crawler" then
                 self:patrol(e, dt)
             else
@@ -266,6 +342,7 @@ function World:step(input, dt)
     ctl.x = (input:down("right") and 1 or 0) - (input:down("left") and 1 or 0)
     ctl.jump, ctl.jumpHeld = input:pressed("jump"), input:down("jump")
     ctl.ability, ctl.down = input:pressed("ability"), input:down("down")
+    self:updatePlatforms(dt)
     Physics.step(self.player, self.creature.phys, ctl, self.level, dt, self.onPhysics)
 
     local p = self.player
@@ -285,11 +362,16 @@ end
 
 function World:snapshot()
     local p = self.player
-    local enemies = {}
+    local enemies, plats, pods = {}, {}, {}
     for _, e in ipairs(self.level.entities) do
         if e.enemy and e.alive then
             enemies[#enemies + 1] =
                 { kind = e.kind, x = floor(e.x), y = floor(e.y), w = e.w, h = e.h }
+        elseif e.platform then
+            plats[#plats + 1] =
+                { kind = e.kind, x = e.x, y = e.y, w = e.w, state = e.state, solid = e.solid }
+        elseif e.pod then
+            pods[#pods + 1] = { x = e.x, y = floor(e.y), w = e.w, h = e.h, state = e.state }
         end
     end
     return {
@@ -310,6 +392,8 @@ function World:snapshot()
         camX = self.camera.x,
         camY = self.camera.y,
         enemies = enemies,
+        plats = plats,
+        pods = pods,
     }
 end
 

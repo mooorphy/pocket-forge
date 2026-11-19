@@ -91,6 +91,22 @@ describe("art sheet", function()
         end
     end)
 
+    it("keeps every light pool at or above the night, so pools only brighten", function()
+        local P = require("src.game.palette")
+        for name, g in pairs(byName) do
+            if name:match("^light_") then
+                for i = 1, g.w * g.h do
+                    local c = g[i]
+                    if c then
+                        for k = 1, 3 do
+                            assert.is_true(c[k] >= P.night[k], name .. " pixel " .. i)
+                        end
+                    end
+                end
+            end
+        end
+    end)
+
     it("tiles the trunk strips vertically: the bark streaks repeat", function()
         assert.are.equal(0, backdrop.STRIP_H % 5)
     end)

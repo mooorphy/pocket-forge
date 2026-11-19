@@ -70,12 +70,38 @@ describe("world", function()
         assert.are.equal("jump", w.events[1].type)
     end)
 
+    it("drops a thorn pod near the fox, shatters it on the floor and regrows it", function()
+        local w = World.new("test", "fox", { checkpoint = 7 })
+        local input = InputState.new(NAMES)
+        local pod, seen = nil, {}
+        for _, e in ipairs(w.level.entities) do
+            pod = pod or (e.pod and e)
+        end
+        assert.are.equal(16 * 8, pod.floorY)
+        w.player.x = pod.x - config.pod.trigger + 8
+        for _ = 1, 200 do -- one cycle: wobble, drop, gone, grow
+            input:update({})
+            w:step(input, DT)
+            for i = 1, w.eventCount do
+                local t = w.events[i].type
+                if t == "podDrop" or t == "shatter" or t == "regrow" then
+                    seen[#seen + 1] = t
+                end
+            end
+        end
+        assert.are.equal("podDrop shatter regrow", table.concat(seen, " "))
+        assert.are.equal(config.hearts, w.hearts)
+        -- Back on its stem, and with the fox still near, about to wobble again.
+        assert.are.equal(pod.homeY, pod.y)
+        assert.is_true(pod.state == "hang" or pod.state == "wobble", pod.state)
+    end)
+
     it("refuses unknown creatures and checkpoints", function()
         assert.has_error(function()
             World.new("test", "owl")
         end)
         assert.has_error(function()
-            World.new("test", "fox", { checkpoint = 9 })
+            World.new("test", "fox", { checkpoint = 99 })
         end)
     end)
 end)

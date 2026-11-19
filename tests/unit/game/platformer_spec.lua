@@ -2,6 +2,7 @@ local LB = require("src.game.platformer.level_builder")
 local Physics = require("src.game.platformer.physics")
 local Reach = require("src.game.platformer.reach")
 local LevelCheck = require("src.game.platformer.level_check")
+local Platforms = require("src.game.platformer.platforms")
 local Camera = require("src.game.platformer.camera")
 
 local DT = 1 / 60
@@ -175,6 +176,138 @@ describe("physics", function()
         steps(b, CROUCH, low, 5, { x = 0 })
         assert.is_true(b.crouching)
         assert.is_false(Physics.fits(b, low, 12))
+    end)
+
+    describe("platform entities", function()
+        local function level()
+            local L = build(20, 12, function(b)
+                b.ground(0, 19, 10)
+            end)
+            local plat = { x = 40, y = 48, w = 24, h = 4, dx = 0, dy = 0, solid = true }
+            L.plats = { plat }
+            return L, plat
+        end
+        local function move(L, plat, b, dx, dy, n, ctl)
+            for _ = 1, n do
+                plat.x, plat.y, plat.dx, plat.dy = plat.x + dx, plat.y + dy, dx, dy
+                Physics.step(b, P, ctl or { x = 0 }, L, DT)
+            end
+        end
+
+        it("lands on one from above and is carried along every axis", function()
+            local L, plat = level()
+            local b = Physics.newBody(44, 20, 7, 7)
+            steps(b, P, L, 30)
+            assert.are.same({ 41, true }, { b.y, b.onGround })
+            assert.are.equal(plat, b.ride)
+            move(L, plat, b, 1, 0, 10)
+            assert.are.equal(54, b.x)
+            move(L, plat, b, 0, -1, 10)
+            assert.are.same({ 31, true }, { b.y, b.ride == plat })
+            move(L, plat, b, 0, 1, 20)
+            assert.are.same({ 51, true, true }, { b.y, b.onGround, b.ride == plat })
+            assert.are.equal(54, b.x)
+        end)
+
+        it("is passed from below and dropped when it stops being solid", function()
+            local L, plat = level()
+            local b = Physics.newBody(44, 80 - 7, 7, 7)
+            b.onGround, b.wasGround = true, true
+            steps(b, P, L, 1, { x = 0, jump = true, jumpHeld = true })
+            steps(b, P, L, 60, { x = 0, jumpHeld = true })
+            assert.are.same({ 41, true }, { b.y, b.ride == plat })
+            plat.solid = false
+            steps(b, P, L, 60)
+            assert.are.same({ 73, false }, { b.y, b.ride == plat })
+        end)
+
+        it("lets a rider walk off its end and jump off", function()
+            local L, plat = level()
+            local b = Physics.newBody(44, 41, 7, 7)
+            b.onGround, b.wasGround = true, true
+            steps(b, P, L, 1)
+            assert.are.equal(plat, b.ride)
+            move(L, plat, b, 0, 0, 40, { x = 1 })
+            assert.is_nil(b.ride)
+            steps(b, P, L, 40)
+            assert.are.equal(73, b.y)
+            local j = Physics.newBody(44, 41, 7, 7)
+            j.onGround, j.wasGround = true, true
+            steps(j, P, L, 1)
+            steps(j, P, L, 1, { x = 0, jump = true, jumpHeld = true })
+            assert.is_true(j.vy < 0 and j.ride == nil)
+        end)
+    end)
+end)
+
+describe("platforms", function()
+    it("moves a mover along its path, resting at both ends", function()
+        local e = { platform = "mover", x0 = 0, y0 = 8, x1 = 30, y1 = 8, speed = 30, pause = 0.5 }
+        e.phase = 0
+        local xs = {}
+        for i, t in ipairs({ 0, 0.5, 1, 1.5, 2, 2.5, 3 }) do
+            xs[i] = Platforms.pathAt(e, t)
+        end
+        assert.are.same({ 0, 0, 15, 30, 30, 15, 0 }, xs)
+        Platforms.init(e)
+        local x = e.x
+        for f = 1, 90 do
+            Platforms.update(e, f * DT, DT)
+            x = x + e.dx
+            assert.are.equal(e.x, x)
+        end
+        assert.are.same({ 30, 8 }, { e.x, e.y })
+    end)
+
+    it("shakes a crumbler after a landing, drops it and regrows it", function()
+        local cfg = { shake = 0.4, regrow = 3, gravity = 500 }
+        local e = { platform = "crumbler", x = 0, y = 40, w = 16, h = 4 }
+        Platforms.init(e)
+        local body = { x = 100, y = 0, w = 7, h = 7 }
+        local function run(n)
+            local seen = {}
+            for _ = 1, n do
+                local what = Platforms.update(e, 0, DT, body, cfg)
+                if what then
+                    seen[#seen + 1] = what
+                end
+            end
+            return table.concat(seen, " ")
+        end
+        assert.are.equal("", run(30))
+        body.ride = e
+        assert.are.equal("crumble", run(1))
+        body.ride = nil
+        local n, what = 0, ""
+        while what == "" and n < 60 do
+            assert.is_true(e.solid)
+            what, n = run(1), n + 1
+        end
+        assert.are.equal("break", what)
+        assert.is_true(n >= 24 and n <= 25, "fell after " .. n .. " frames")
+        assert.are.same({ false, "fall" }, { e.solid, e.state })
+        run(30)
+        assert.is_true(e.drop > 8)
+        body.x, body.y = 4, 38
+        assert.are.equal("", run(200))
+        body.x = 100
+        assert.are.equal("regrow", run(1))
+        assert.are.same({ true, 0, "solid" }, { e.solid, e.drop, e.state })
+    end)
+
+    it("lists the tiles a platform stands on or passes", function()
+        local cells = {}
+        local lift = { platform = "mover", x0 = 8, y0 = 80, x1 = 8, y1 = 40, w = 16 }
+        Platforms.cells(lift, T, function(tx, ty)
+            cells[ty * 100 + tx] = true
+        end)
+        local n = 0
+        for k in pairs(cells) do
+            n = n + 1
+            local tx, ty = k % 100, math.floor(k / 100)
+            assert.is_true(tx >= 1 and tx <= 2 and ty >= 5 and ty <= 10)
+        end
+        assert.are.equal(12, n)
     end)
 end)
 
@@ -363,6 +496,74 @@ describe("level check", function()
         -- 3 up and 15 across: not even with the dash.
         assert.matches("mote not reachable", reasons(cache(22), small), 1, true)
         assert.matches("cache holds no collectible", reasons(cache(17, true), small), 1, true)
+    end)
+
+    describe("with platform entities", function()
+        local small = { creatures[1] }
+        local function mover(b, x0, top0, x1, top1, w)
+            b.entity("leaf", x0 * T, top0 * T, w * T, 4, {
+                platform = "mover",
+                x0 = x0 * T,
+                y0 = top0 * T,
+                x1 = x1 * T,
+                y1 = top1 * T,
+                speed = 30,
+                pause = 0.5,
+                phase = 0,
+            })
+        end
+
+        it("crosses a gap along a moving platform's path", function()
+            local function gap(leaf)
+                return build(50, 10, function(b)
+                    b.ground(0, 9, 8)
+                    b.ground(30, 49, 8)
+                    if leaf then
+                        mover(b, 11, 8, 26, 8, 3)
+                    end
+                    b.start(1, 8)
+                    b.checkpoint(2, 8)
+                    b.goal(44, 8)
+                end)
+            end
+            assert.are.equal("", reasons(gap(true), small))
+            assert.matches("goal not reachable", reasons(gap(false), small), 1, true)
+        end)
+
+        it("rides a lift up to a ledge out of jump reach", function()
+            local function lift(on)
+                return build(40, 16, function(b)
+                    b.ground(0, 39, 14)
+                    b.block(20, 39, 6, 13)
+                    if on then
+                        mover(b, 17, 13, 17, 6, 3)
+                    end
+                    b.start(1, 14)
+                    b.checkpoint(2, 14)
+                    b.goal(34, 6)
+                end)
+            end
+            assert.are.equal("", reasons(lift(true), small))
+            assert.matches("goal not reachable", reasons(lift(false), small), 1, true)
+        end)
+
+        it("stands on a crumbler", function()
+            local function crumble(on)
+                return build(40, 10, function(b)
+                    b.ground(0, 9, 8)
+                    b.ground(20, 39, 8)
+                    if on then
+                        b.entity("crumble", 12 * T, 4 * T, 4 * T, 4, { platform = "crumbler" })
+                    end
+                    mote(b, 13, 1)
+                    b.start(1, 8)
+                    b.checkpoint(2, 8)
+                    b.goal(34, 8)
+                end)
+            end
+            assert.are.equal("", reasons(crumble(true), small))
+            assert.matches("mote not reachable", reasons(crumble(false), small), 1, true)
+        end)
     end)
 end)
 

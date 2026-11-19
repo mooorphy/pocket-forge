@@ -215,9 +215,29 @@ Game.scenes = {
             t.hold("right", 0, 39)
         end,
     },
+    { name = "cp5_leaf", opts = cp(5), frames = 150 },
+    { name = "cp5_lift", opts = { level = "test", at = 133 }, frames = 200 },
+    {
+        name = "cp6_crumble",
+        opts = cp(6),
+        frames = 52,
+        input = function(t)
+            t.hold("right", 0, 51)
+        end,
+    },
+    {
+        name = "cp7_pod",
+        opts = cp(7),
+        frames = 50,
+        input = function(t)
+            t.hold("right", 0, 20)
+        end,
+    },
+    { name = "cp8_shade_pit", opts = cp(8), frames = 1 },
+    { name = "cp9_corridor", opts = cp(9), frames = 1 },
     {
         name = "won",
-        opts = { level = "test", at = 124 },
+        opts = { level = "test", at = 266 },
         frames = 60,
         input = function(t)
             t.hold("right", 0, 59)

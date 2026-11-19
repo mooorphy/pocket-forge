@@ -77,6 +77,18 @@ return Palette.build({
         panel3 = "#2F2955",
         text = "#ECE8F7",
         dim = "#8C85AD",
+        -- Light map, multiplied over the scene (white leaves it as it is):
+        -- the night's darkness, then pools that lift it. Every channel of
+        -- a pool stays at or above `night`, so pools only ever brighten.
+        night = "#736E9E",
+        lamp1 = "#A898AE",
+        lamp2 = "#DCC6C4",
+        lamp3 = "#FFF4E6",
+        cold1 = "#8C9AC4",
+        cold2 = "#B4C8EE",
+        cold3 = "#F2F6FF", -- the creature itself stays at full brightness
+        glade1 = "#86A6A6",
+        glade2 = "#B4DCCB",
     },
     ramps = {
         SKY = { "sky1", "sky2", "sky3", "sky4" },
@@ -93,6 +105,9 @@ return Palette.build({
         METAL = { "metal1", "metal2", "metal3" },
         FRAME = { "frame1", "frame2", "frame3" },
         PANEL = { "panel1", "panel2", "panel3" },
+        LAMP = { "lamp1", "lamp2", "lamp3" }, -- warm pools: lanterns, motes
+        COLD = { "cold1", "cold2", "cold3" }, -- the creature's pool
+        GLADE = { "glade1", "glade2" }, -- fireflies, glowing leaves
     },
     ui = {
         frame = "FRAME",

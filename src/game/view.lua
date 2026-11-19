@@ -1,6 +1,9 @@
 -- Draws the world from the one atlas built from src/game/art/. LÖVE-facing;
 -- reads the world, never changes it. Everything comes from the same image
--- in alpha blend, so LÖVE's automatic batching merges the draws.
+-- in alpha blend, so LÖVE's automatic batching merges the draws. On top
+-- the light map: the night's darkness on a canvas at internal resolution
+-- with light pools drawn in "lighten", multiplied over the scene (two more
+-- draws); the HUD stays out of it.
 local bit = require("bit")
 local engineConfig = require("src.config")
 local config = require("src.game.config")
@@ -14,7 +17,10 @@ local backdrop = require("src.game.art.backdrop")
 local glow = require("src.game.art.glow")
 local creatures = require("src.game.art.creatures")
 local enemies = require("src.game.art.enemies")
+local challenge = require("src.game.art.challenge")
+local light = require("src.game.art.light")
 local Fx = require("src.game.fx")
+local Ambient = require("src.game.ambient")
 local atlas = require("src.engine.render.atlas")
 local pixel = require("src.engine.render.pixel")
 local font = require("src.engine.render.font")
@@ -29,6 +35,8 @@ local view = {}
 local art -- { image, quads, sizes }
 local names = {} -- atlas pieces in sheet order
 local batches = {} -- level id -> SpriteBatch of its tiles
+local lightCanvas
+local ambient = Ambient.new()
 
 function view.load()
     if art then
@@ -40,6 +48,7 @@ function view.load()
         names[i] = e.name
     end
     art = atlas.build(entries, sheet.ATLAS_W)
+    lightCanvas = love.graphics.newCanvas(VW, VH)
 end
 
 local function quad(lg, name, x, y, flip)
@@ -187,9 +196,80 @@ local function drawGlows(lg, world)
             centred(lg, glow.name("small", flicker(world, i)), e.x + e.w / 2, e.y + e.h / 2 + bob)
         end
     end
+    for i, e in ipairs(L.plats) do
+        if e.platform == "mover" then
+            centred(lg, glow.name("leaf", flicker(world, i)), e.x + e.w / 2, e.y + 2)
+        end
+    end
     local p = world.player
     centred(lg, glow.name("cool", 1), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
     lg.setColor(1, 1, 1)
+end
+
+-- A row of pieces (prefix .. "_l" / "_m" / "_r") w px wide from (x, y).
+local function pieces(lg, prefix, x, y, w)
+    local n = floor(w / config.T)
+    for i = 0, n - 1 do
+        local kind = (i == 0 and n > 1) and "l" or ((i == n - 1 and n > 1) and "r" or "m")
+        quad(lg, prefix .. "_" .. kind, x + i * config.T, y)
+    end
+end
+
+local function drawPlatforms(lg, world)
+    local c = config.crumble
+    for _, e in ipairs(world.level.plats) do
+        if e.platform == "mover" then
+            pieces(lg, "leaf", e.x, e.y, e.w)
+        elseif e.state ~= "fall" or e.drop < 3 * config.T then
+            local dx = 0
+            if e.state == "shake" then
+                dx = floor(world.frame / c.shakeEvery) % 2 == 0 and -1 or 1
+            end
+            pieces(lg, "crumble", e.x + dx, e.y + floor(e.drop), e.w)
+        end
+    end
+end
+
+-- The shadow a pod casts on the floor: from wobbling until it lands it
+-- grows as the pod comes down.
+local function drawPodShadows(lg, world)
+    local c = config.pod
+    lg.setColor(1, 1, 1, 0.85)
+    for _, e in ipairs(world.level.entities) do
+        if e.pod and e.floorY and (e.state == "wobble" or e.state == "drop") then
+            local size
+            if e.state == "wobble" then
+                size = e.t > c.wobble / 2 and 2 or 1
+            else
+                size = (e.y - e.homeY) > (e.floorY - e.homeY) / 2 and 3 or 2
+            end
+            -- On the floor's top edge (the grass), where it reads best.
+            centred(lg, "shadow_" .. size, e.x + e.w / 2, e.floorY + 1)
+        end
+    end
+    lg.setColor(1, 1, 1)
+end
+
+local function drawPods(lg, world)
+    for _, e in ipairs(world.level.entities) do
+        if e.pod and e.state ~= "gone" then
+            local name = "pod_hang"
+            local dx = 0
+            if e.state == "drop" then
+                name = "pod_drop"
+            elseif e.state == "grow" then
+                name = "pod_bud"
+            elseif e.state == "wobble" then
+                dx = floor(world.frame / 3) % 2 == 0 and -1 or 1
+            end
+            quad(
+                lg,
+                name,
+                floor(e.x + e.w / 2 - challenge.POD_W / 2) + dx,
+                floor(e.y) - challenge.POD_TOP
+            )
+        end
+    end
 end
 
 local function drawLanterns(lg, world)
@@ -246,6 +326,84 @@ local function drawEnemies(lg, world)
             )
         end
     end
+end
+
+-- Particle callbacks: module-level so drawing allocates nothing.
+local cur = { lg = nil, L = nil }
+local FIREFLY = { "firefly_1", "firefly_2" }
+local LEAFBIT = { "leafbit_1", "leafbit_2" }
+
+local function inAir(x, y)
+    local L = cur.L
+    return not LB.isSolid(LB.tileAt(L, floor(x / L.T), floor(y / L.T)))
+end
+local function drawFirefly(x, y, sprite)
+    if inAir(x, y) then
+        centred(cur.lg, FIREFLY[sprite], x, y)
+    end
+end
+local function drawSpore(x, y)
+    if inAir(x, y) then
+        quad(cur.lg, "spore", floor(x), floor(y))
+    end
+end
+local function drawLeafBit(x, y, sprite)
+    if inAir(x, y) then
+        centred(cur.lg, LEAFBIT[sprite], x, y)
+    end
+end
+local function fireflyLight(x, y, sprite)
+    if sprite == 2 and inAir(x, y) then
+        centred(cur.lg, "light_firefly", x, y)
+    end
+end
+
+local function drawAmbient(world, camX, camY)
+    ambient:each("spores", world.frame, camX, camY, drawSpore)
+    ambient:each("leaves", world.frame, camX, camY, drawLeafBit)
+    ambient:each("fireflies", world.frame, camX, camY, drawFirefly)
+end
+
+-- The light map: night everywhere, pools of light lifting it, multiplied
+-- over everything drawn so far.
+local function drawLightMap(lg, world, camX, camY)
+    local L, pools = world.level, light
+    local screen = lg.getCanvas()
+    lg.setCanvas(lightCanvas)
+    lg.clear(P.night[1], P.night[2], P.night[3], 1)
+    lg.setBlendMode("lighten", "premultiplied")
+    lg.push()
+    lg.translate(-camX, -camY)
+    for _, cp in ipairs(L.checkpoints) do
+        if cp.active then
+            centred(lg, pools.name("lantern"), cp.x + cp.w / 2, cp.y + 4)
+        end
+    end
+    local g = L.goal
+    if world.status == "won" then
+        centred(lg, pools.name("great"), g.x + g.w / 2, g.y + 8)
+    else
+        centred(lg, pools.name("ember"), g.x + g.w / 2, g.y + 10)
+    end
+    for i, e in ipairs(L.entities) do
+        if e.kind == "mote" and not e.taken then
+            local bob = floor(math.sin((world.frame + i * 13) / 12) + 0.5)
+            centred(lg, pools.name("mote"), e.x + e.w / 2, e.y + e.h / 2 + bob)
+        end
+    end
+    for _, e in ipairs(L.plats) do
+        if e.platform == "mover" then
+            centred(lg, pools.name("leaf"), e.x + e.w / 2, e.y + 2)
+        end
+    end
+    ambient:each("fireflies", world.frame, camX, camY, fireflyLight)
+    local p = world.player
+    centred(lg, pools.name("creature"), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
+    lg.pop()
+    lg.setCanvas(screen)
+    lg.setBlendMode("multiply", "premultiplied")
+    lg.draw(lightCanvas, 0, 0)
+    lg.setBlendMode("alpha")
 end
 
 local function drawFx(lg, effects)
@@ -323,14 +481,20 @@ function view.draw(world, anim, effects)
     drawBackdrop(lg, camX, camY, math.max(0, world.levelH - VH))
     lg.push()
     lg.translate(-camX, -camY)
+    cur.lg, cur.L = lg, L
     lg.draw(batch)
+    drawPodShadows(lg, world)
     drawGlows(lg, world)
+    drawPlatforms(lg, world)
     drawLanterns(lg, world)
     drawMotes(lg, world)
+    drawPods(lg, world)
     drawEnemies(lg, world)
+    drawAmbient(world, camX, camY)
     drawPlayer(lg, world, anim)
     drawFx(lg, effects)
     lg.pop()
+    drawLightMap(lg, world, camX, camY)
     drawHud(lg, world)
     if world.status ~= "running" then
         drawEnd(world)
@@ -347,7 +511,7 @@ function view.drawSheet()
     local x, y, rowH = 2, 2, 0
     for _, name in ipairs(names) do
         local s = art.sizes[name]
-        if s.w < 64 and not name:match("^glow_") then
+        if s.w < 64 and not name:match("^glow_") and not name:match("^light_") then
             if x + s.w > VW - 2 then
                 x, y, rowH = 2, y + rowH + 2, 0
             end

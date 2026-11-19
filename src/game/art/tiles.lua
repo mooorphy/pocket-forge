@@ -110,6 +110,30 @@ local function branch(kind)
     return g
 end
 
+-- Crumbling branch: the branch gone dry, no moss or leaves, its top pale
+-- and split by cracks.
+local function crumble(kind)
+    local g = branch(kind)
+    for y = 0, T - 1 do
+        for x = 0, T - 1 do
+            local c = Grid.get(g, x, y)
+            if y >= 4 then
+                Grid.set(g, x, y, false)
+            elseif y == 0 and c then
+                Grid.set(g, x, y, P.bark4)
+            elseif y == 1 and c then
+                Grid.set(g, x, y, D.hash(x, kind:byte() + 21) < 0.5 and P.bark4 or P.bark3)
+            elseif c == P.moss3 then
+                Grid.set(g, x, y, P.bark3)
+            end
+        end
+    end
+    for _, crack in ipairs({ { 2, 0 }, { 2, 1 }, { 3, 2 }, { 6, 0 }, { 5, 1 } }) do
+        Grid.set(g, crack[1], crack[2], P.bark1)
+    end
+    return g
+end
+
 local thornKit = {
     materials = {
         vine = { P.hazard1, P.hazard2, P.hazard3 },
@@ -215,6 +239,7 @@ function tiles.entries()
     end
     for _, kind in ipairs({ "l", "m", "r", "s" }) do
         add("branch_" .. kind, branch(kind))
+        add("crumble_" .. kind, crumble(kind))
     end
     for v = 1, 2 do
         add("thorn_" .. v, thorn(v))

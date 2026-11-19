@@ -57,4 +57,34 @@ return function(b)
     function b.lowShade(tx, top)
         shade(tx, top * T - config.shade.skim)
     end
+    -- Glowing leaf, w tiles wide, its top moving between rows/columns
+    -- (x0, top0) and (x1, top1) and back; phase in s shifts it along.
+    function b.leaf(x0, top0, x1, top1, w, phase)
+        local c = config.leaf
+        b.entity("leaf", x0 * T, top0 * T, w * T, c.h, {
+            platform = "mover",
+            x0 = x0 * T,
+            y0 = top0 * T,
+            x1 = x1 * T,
+            y1 = top1 * T,
+            speed = c.speed,
+            pause = c.pause,
+            phase = phase or 0,
+        })
+    end
+    -- Crumbling branch over columns x0..x1, its top on row `top`.
+    function b.crumble(x0, x1, top)
+        b.entity("crumble", x0 * T, top * T, (x1 - x0 + 1) * T, config.crumble.h, {
+            platform = "crumbler",
+        })
+    end
+    -- Thorn pod in tile (tx, ty), hanging from the tile above; it falls
+    -- onto the first floor below (found when the world starts).
+    function b.pod(tx, ty)
+        local c = config.pod
+        b.entity("pod", tx * T + math.floor((T - c.w) / 2), ty * T, c.w, c.h, {
+            pod = true,
+            homeY = ty * T,
+        })
+    end
 end

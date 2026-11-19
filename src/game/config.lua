@@ -81,6 +81,36 @@ config.shade = {
     skim = 14,
 }
 
+-- Glowing leaf: a one-way platform moving back and forth on a path.
+config.leaf = {
+    h = 4, -- px of its box below the top (bounds checks; riders stand on top)
+    speed = 30,
+    pause = 0.6, -- s at each end
+}
+
+-- Crumbling branch: shakes after a landing, falls, regrows.
+config.crumble = {
+    h = 4,
+    shake = 0.4,
+    regrow = 3, -- s after it fell
+    gravity = 500, -- of the falling piece
+    shakeEvery = 3, -- frames per shake offset (visual)
+}
+
+-- Falling thorn pod: hangs under a ceiling, wobbles when the creature comes
+-- within `trigger` px across (the shadow on the floor below grows), drops,
+-- shatters on the floor and grows back.
+config.pod = {
+    w = 5,
+    h = 6,
+    trigger = 72, -- a fox running at full speed arrives as it lands
+    wobble = 0.4,
+    gravity = 700,
+    maxFall = 300,
+    regrow = 2, -- s after it shattered
+    grow = 0.4, -- s it takes to grow back; harmless meanwhile
+}
+
 -- Vertical values are screen rows of the creature's feet (the view is 160
 -- px high, the HUD covers the top 12).
 config.camera = {
@@ -125,6 +155,33 @@ config.fx = {
     spark = { count = 6, speed = 45, life = 0.35, gravity = 0 }, -- mote taken
     puff = { count = 8, speed = 32, life = 0.45, gravity = -25 }, -- enemy defeated
     dust = { count = 3, speed = 22, life = 0.25, gravity = 0 }, -- landing
+}
+
+-- Atmosphere (visual only; src/game/view.lua, art/light.lua,
+-- src/game/ambient.lua). The light map is the night's darkness multiplied
+-- over the scene with stepped pools lifting it: radius in px and the
+-- palette ramp of its bands (outside in).
+config.light = {
+    pools = {
+        lantern = { r = 40, ramp = "LAMP" },
+        great = { r = 60, ramp = "LAMP" },
+        ember = { r = 18, ramp = "LAMP" }, -- the unlit great lantern
+        mote = { r = 12, ramp = "LAMP" },
+        firefly = { r = 12, ramp = "GLADE" },
+        leaf = { r = 20, ramp = "GLADE" },
+        creature = { r = 30, ramp = "COLD" },
+    },
+    seam = 2, -- px of dither between two bands
+}
+
+-- Ambient particles, placed from the frame counter and a fixed seed in a
+-- field that wraps around the camera (`margin` px past each screen edge).
+config.ambient = {
+    seed = 11,
+    margin = 24,
+    fireflies = { count = 9, wander = 14, speed = 0.012, blink = 150, lit = 70 },
+    spores = { count = 14, rise = 5, sway = 3 }, -- px/s up, px sideways
+    leaves = { count = 5, fall = 14, drift = 6, sway = 10 },
 }
 
 -- The level check (src/game/platformer/level_check.lua): levels must be

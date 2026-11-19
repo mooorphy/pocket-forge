@@ -17,6 +17,7 @@ glow.KINDS = {
     lantern = { r = 15, bands = { P.light1, P.light2, P.light3 } },
     great = { r = 26, bands = { P.light1, P.light2, P.light3 } },
     cool = { r = 9, bands = { P.accent1, P.accent2 } },
+    leaf = { r = 10, bands = { P.moss1, P.moss2 } },
 }
 glow.FRAMES = 2 -- the second frame is one pixel wider (flicker)
 
@@ -52,7 +53,7 @@ end
 
 function glow.entries()
     local list = {}
-    for _, kind in ipairs({ "small", "lantern", "great", "cool" }) do
+    for _, kind in ipairs({ "small", "lantern", "great", "cool", "leaf" }) do
         for f = 1, glow.FRAMES do
             list[#list + 1] = { name = glow.name(kind, f), grid = halo(glow.KINDS[kind], f - 1) }
         end

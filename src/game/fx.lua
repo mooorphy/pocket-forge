@@ -9,7 +9,14 @@ local Fx = {}
 Fx.__index = Fx
 
 -- Event type -> particle kind.
-local KIND = { mote = "spark", stomp = "puff", defeat = "puff", land = "dust" }
+local KIND = {
+    mote = "spark",
+    stomp = "puff",
+    defeat = "puff",
+    land = "dust",
+    shatter = "puff", -- a thorn pod
+    ["break"] = "dust", -- a crumbling branch falls
+}
 
 function Fx.new()
     local self = setmetatable({ pool = {}, random = rng.mulberry32(config.fx.seed) }, Fx)

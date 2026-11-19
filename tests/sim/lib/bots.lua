@@ -266,6 +266,147 @@ function bots.climb(steps, stop, reach)
     end
 end
 
+local function steerTo(t, dx)
+    if dx > 1 then
+        t.down("right")
+    elseif dx < -1 then
+        t.down("left")
+    end
+end
+
+-- Rides platform number `plat` (its index in the snapshot's plats): waits
+-- in column `wait` until the platform arrives at `board` ({ x, y } px,
+-- where it rests at this end), boards it (walking, plus a jump with
+-- `hop`), keeps to its middle until it arrives at `leave`, then gets off
+-- to the right and walks on to column `to`.
+function bots.ride(opts)
+    local state, px, py = "wait", nil, nil
+    return function(s, _, t)
+        local p = s.plats[opts.plat]
+        local cx = centre(s, W)
+        local function at(pos)
+            return p.x == pos.x and p.y == pos.y
+        end
+        local arrived = at(opts.board) and not (px == opts.board.x and py == opts.board.y)
+        px, py = p.x, p.y
+        local riding = s.y + s.h == p.y and cx >= p.x and cx <= p.x + p.w
+        if state == "wait" then
+            local dx = (opts.wait + 0.5) * T - cx
+            steerTo(t, dx)
+            if arrived and math.abs(dx) <= 2 then
+                state = "board"
+            end
+        elseif state == "board" then
+            steerTo(t, centre(p) - cx)
+            if opts.hop then
+                t.down("jump")
+            end
+            if riding then
+                state = "ride"
+            end
+        elseif state == "ride" then
+            steerTo(t, centre(p) - cx)
+            if at(opts.leave) then
+                state = "leave"
+            end
+        elseif state == "leave" then
+            local dx = (opts.to + 0.5) * T - cx
+            steerTo(t, dx)
+            if math.abs(dx) <= 1 then
+                state = "done"
+            end
+        end
+    end
+end
+
+-- Runs right but stops while a thorn pod ahead wobbles or drops; walks on
+-- once it is gone. stop(snapshot) -> true releases everything.
+function bots.waitPods(stop)
+    local stopped = false
+    return function(s, _, t)
+        stopped = stopped or (stop and stop(s))
+        if stopped then
+            return
+        end
+        for _, p in ipairs(s.pods) do
+            local ahead = p.x + p.w - s.x
+            if
+                (p.state == "wobble" or p.state == "drop")
+                and ahead > -2
+                and ahead < config.pod.trigger + 16
+            then
+                return
+            end
+        end
+        t.down("right")
+    end
+end
+
+-- Walks to column `wait` and stands there until go(snapshot) says so, then
+-- hands over to `bot`.
+function bots.waitThen(wait, go, bot)
+    local going = false
+    return function(s, frame, t)
+        if not going then
+            local dx = (wait + 0.5) * T - centre(s, W)
+            steerTo(t, dx)
+            going = math.abs(dx) <= 2 and go(s)
+        end
+        if going then
+            bot(s, frame, t)
+        end
+    end
+end
+
+-- Crosses the pit right of the ledge that ends at tile column edgeTx - 1,
+-- past the flying enemy over it, and walks on to column `to`. Waits in
+-- column `wait` until go(enemy) says the enemy is in a good place, runs
+-- and jumps at the edge. mode "dash": dashes once level with the enemy;
+-- mode "stomp": steers onto it, and after the bounce dashes at the apex.
+function bots.pitShade(opts)
+    local state, prevY, defeated = "wait", nil, nil
+    return function(s, _, t)
+        local e = closest(s)
+        local cx = centre(s, W)
+        if state == "wait" then
+            local dx = (opts.wait + 0.5) * T - cx
+            steerTo(t, dx)
+            if math.abs(dx) <= 2 and e and opts.go(e) then
+                state, defeated = "run", s.defeated
+            end
+        elseif state == "run" then
+            t.down("right")
+            if s.x >= opts.edgeTx * T - W - 2 then
+                t.down("jump")
+                state = "air"
+            end
+        elseif state == "air" then
+            t.down("jump")
+            if opts.mode == "dash" then
+                t.down("right")
+                if e and level(s, e) then
+                    t.down("ability")
+                    state = "after"
+                end
+            elseif s.defeated > defeated then
+                state = "bounce"
+                t.down("right")
+            elseif e then
+                steerTo(t, centre(e) - cx)
+            end
+        elseif state == "bounce" then
+            t.down("right")
+            if s.y >= prevY then
+                t.down("ability")
+                state = "after"
+            end
+        elseif cx < (opts.to + 0.5) * T then
+            t.down("right")
+        end
+        prevY = s.y
+    end
+end
+
 -- A check that fails when the body leaves the visible area below the HUD.
 function bots.onScreen(s)
     local x, feet = s.x - s.camX, s.y + s.h - s.camY

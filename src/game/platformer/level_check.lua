@@ -15,10 +15,13 @@
 --     the ability, and not even perfect play reaches them without it from
 --     anywhere the player gets to without passing through the cache
 -- These use a human margin: horizontal speeds (run, dash) divided by
--- opts.margin. They run once the structure is sound. Enemies, moving and
--- crumbling platforms are left to the sims.
+-- opts.margin. They run once the structure is sound. Platform entities
+-- (platforms.lua) count as one-way tiles wherever they stand or pass, so
+-- a moving platform is reachable along its whole path; their timing,
+-- enemies and other moving hazards are left to the sims.
 local LB = require("src.game.platformer.level_builder")
 local Graph = require("src.game.platformer.reach_graph")
+local Platforms = require("src.game.platformer.platforms")
 
 local floor = math.floor
 
@@ -59,6 +62,34 @@ local function physics(P, margin, ability)
         p.dash = nil
     end
     return p
+end
+
+-- The level as the graph sees it: a copy with every platform entity
+-- painted as one-way tiles over the air along its path; the level itself
+-- when it has none.
+local function withPlatforms(L)
+    local copy
+    for _, e in ipairs(L.entities) do
+        if e.platform then
+            if not copy then
+                copy = {}
+                for k, v in pairs(L) do
+                    copy[k] = v
+                end
+                copy.grid = {}
+                for y, row in ipairs(L.grid) do
+                    copy.grid[y] = { unpack(row) }
+                end
+            end
+            Platforms.cells(e, L.T, function(tx, ty)
+                local inside = tx >= 0 and tx < L.W and ty >= 0 and ty < L.H
+                if inside and LB.tileAt(copy, tx, ty) == LB.AIR then
+                    copy.grid[ty + 1][tx + 1] = LB.PLATFORM
+                end
+            end)
+        end
+    end
+    return copy or L
 end
 
 local function tileOf(L, box)
@@ -255,8 +286,9 @@ function LevelCheck.check(L, creatures, opts)
         end
     end
     if #out == 0 then
+        local seen = withPlatforms(L)
         for _, c in ipairs(creatures) do
-            graphProblems(L, c, opts, out)
+            graphProblems(seen, c, opts, out)
         end
     end
     return out
