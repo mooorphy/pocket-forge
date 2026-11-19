@@ -28,8 +28,9 @@ local function overlap(a, b)
 end
 
 -- opts.checkpoint: start at that checkpoint (1-based); earlier ones count
--- as reached. opts.at: start on the topmost floor of that tile column
--- (development: scenes and `make run`); it does not move the respawn point.
+-- as reached. opts.at: start on the topmost floor of that tile column, or
+-- with opts.row on the first floor at or below that row (development:
+-- scenes and `make run`); it does not move the respawn point.
 function World.new(levelId, creatureId, opts)
     local creature = config.creatures[creatureId]
         or error(("unknown creature %q"):format(tostring(creatureId)))
@@ -96,7 +97,7 @@ function World.new(levelId, creatureId, opts)
     self:placePlayer()
     local at = opts and opts.at
     if at then
-        local ty = 0
+        local ty = opts.row or 0
         while ty < L.H and not LB.isFloor(LB.tileAt(L, at, ty)) do
             ty = ty + 1
         end
@@ -240,13 +241,15 @@ function World:shatter(e)
     self:emit("shatter", e.x + e.w / 2, e.y + e.h)
 end
 
--- A thorn pod: wobbles when the creature comes near below it, drops,
+-- A thorn pod: wobbles when the creature comes near below it, above the
+-- floor it falls on (a pod on a canopy ignores the path far below), drops,
 -- shatters on the floor or the creature, grows back.
 function World:updatePod(e, dt)
     local c, p = config.pod, self.player
     e.t = e.t + dt
     if e.state == "hang" then
-        if abs(p.x + p.w / 2 - (e.x + e.w / 2)) < c.trigger and p.y > e.y then
+        local below = p.y > e.y and (not e.floorY or p.y + p.h <= e.floorY)
+        if below and abs(p.x + p.w / 2 - (e.x + e.w / 2)) < c.trigger then
             e.state, e.t = "wobble", 0
         end
     elseif e.state == "wobble" then

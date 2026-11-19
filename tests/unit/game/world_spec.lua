@@ -32,6 +32,11 @@ describe("world", function()
         end)
     end)
 
+    it("starts on the first floor at or below a row with `at` and `row`", function()
+        local s = World.new("test", "fox", { at = 6, row = 13 }):snapshot()
+        assert.are.same({ 48, 128 - config.creatures.fox.h }, { s.x, s.y })
+    end)
+
     it("counts motes once", function()
         local w = World.new("test", "fox", { checkpoint = 3 })
         run(w, 100, { right = true })
@@ -94,6 +99,18 @@ describe("world", function()
         -- Back on its stem, and with the fox still near, about to wobble again.
         assert.are.equal(pod.homeY, pod.y)
         assert.is_true(pod.state == "hang" or pod.state == "wobble", pod.state)
+    end)
+
+    it("leaves a pod hanging while the fox is below the floor it falls on", function()
+        local w = World.new("test", "fox", { checkpoint = 7 })
+        local pod
+        for _, e in ipairs(w.level.entities) do
+            pod = pod or (e.pod and e)
+        end
+        pod.floorY = 13 * 8 -- as if a canopy branch lay between the pod and the fox
+        w.player.x = pod.x
+        run(w, 30)
+        assert.are.equal("hang", pod.state)
     end)
 
     it("refuses unknown creatures and checkpoints", function()

@@ -3,13 +3,13 @@
 local dsl = require("src.core.sim_dsl")
 local bots = require("tests.sim.lib.bots")
 
-local FAR_SIDE = 115 * 8
+local FAR_SIDE = 136 * 8
 
 return dsl.scenario({
     opts = { level = "edge", checkpoint = 1 },
     frames = 240,
     bot = bots.cross({
-        edgeTx = 105,
+        edgeTx = 126,
         dash = true,
         early = 8,
         dashAt = 2,

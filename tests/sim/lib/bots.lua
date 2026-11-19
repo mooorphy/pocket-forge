@@ -150,9 +150,10 @@ function bots.crawlUnder(margin)
 end
 
 -- Runs right through a level along a route, reacting to the snapshot:
---   jumps  list of { tx, dash = bool, early = px }: jump when the body is
---          about to leave tile column tx - 1 (the ledge or wall edge at tx);
---          hold the jump fully, dash at the apex when asked
+--   jumps  list of { tx, dash = bool, early = px, hold = frames }: jump
+--          when the body is about to leave tile column tx - 1 (the ledge or
+--          wall edge at tx); hold the jump fully (or `hold` frames for a
+--          hop), dash at the apex when asked
 --   duck   list of { tx0, tx1 }: hold down (crawl) while the body's centre
 --          is inside those columns
 --   hop    px: a crawler on the same floor this close ahead gets jumped
@@ -201,8 +202,12 @@ function bots.route(opts)
         end
         if jump and jumpFrame then
             local since = frame - jumpFrame
-            if since < 30 then
-                t.down("jump")
+            -- A hop ends on landing, so the next one can follow right away.
+            local landed = jump.hold and since > jump.hold and s.y == prevY
+            if since < 30 and not landed then
+                if since < (jump.hold or 30) then
+                    t.down("jump")
+                end
                 if jump.dash and not dashed and since > 2 and s.y >= prevY then
                     t.down("ability")
                     dashed = true
@@ -405,6 +410,39 @@ function bots.pitShade(opts)
         end
         prevY = s.y
     end
+end
+
+-- Runs bots one after another: steps are { bot, done = fn(snapshot) }; a
+-- step hands over to the next on the first frame its done says true. The
+-- last step needs no done.
+function bots.chain(steps)
+    local i = 1
+    return function(s, frame, t)
+        while steps[i].done and steps[i].done(s) do
+            i = i + 1
+        end
+        steps[i][1](s, frame, t)
+    end
+end
+
+-- The first living enemy of a kind whose centre is within `near` px of
+-- column tx's centre, or nil.
+function bots.enemyNear(s, kind, tx, near)
+    for _, e in ipairs(s.enemies) do
+        if e.kind == kind and math.abs(centre(e) - (tx + 0.5) * T) <= near then
+            return e
+        end
+    end
+end
+
+-- How many of `indices` are set in `set` (for event flags a sim's check
+-- collects, such as pieces that fell or pods that dropped).
+function bots.count(set, indices)
+    local n = 0
+    for _, i in ipairs(indices) do
+        n = n + (set[i] and 1 or 0)
+    end
+    return n
 end
 
 -- A check that fails when the body leaves the visible area below the HUD.

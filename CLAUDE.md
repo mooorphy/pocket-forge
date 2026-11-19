@@ -124,9 +124,12 @@ hearts. Glowing leaves move on a path and carry the fox; crumbling
 branches fall 0.4 s after a landing and regrow.
 
 Phase C state: no title or menus yet, the game starts straight in level 1
-(`src/game/levels/edge.lua`); A or Start restarts after the end.
-`make run OPTS="checkpoint=1"` starts at a checkpoint, `OPTS="at=147"` on
-the floor of a tile column, `OPTS="level=test"` in the development level
+(`src/game/levels/edge.lua`: two screens high, a main path on row 33 and
+an optional canopy on row 17, two lanterns, layout in the file header); A
+or Start restarts after the end. `make run OPTS="checkpoint=1"` starts at
+a checkpoint, `OPTS="at=147"` on the topmost floor of a tile column,
+`OPTS="at=84 row=30"` on the first floor at or below row 30 (the main path
+under the canopy), `OPTS="level=test"` in the development level
 (`levels/test.lua`, mechanics lab for most sims), `OPTS="level=climb"` in
 the vertical development level (`levels/climb.lua`, 2.5 screens high, for
 the camera and the vertical backdrop).
@@ -154,9 +157,11 @@ the camera and the vertical backdrop).
   with one entry), `config.anim` the animation timing.
 - Sims in `tests/sim/` use reactive bots (`tests/sim/lib/bots.lua`) that
   read positions from the snapshot, so they survive physics tuning;
-  `bots.route` runs a level along jump columns, duck ranges and stomps;
-  `bots.ride` (leaves), `bots.waitPods`, `bots.pitShade` and
-  `bots.waitThen` cover the challenge entities (snapshot `plats`, `pods`).
+  `bots.route` runs a level along jump columns (`hold` for hops), duck
+  ranges and stomps; `bots.ride` (leaves), `bots.waitPods`,
+  `bots.pitShade` and `bots.waitThen` cover the challenge entities
+  (snapshot `plats`, `pods`); `bots.chain` runs bots one after another
+  (level 1's sims `edge_main_a/b/c` and `edge_canopy_a/b`).
   The test level's lanterns 5 to 9 are the challenge lab: leaf ferry and
   lift, crumbling bridge, pods, enemy combos, low-shade corridor.
   `make game-check` proves reachability on a graph of simulated moves

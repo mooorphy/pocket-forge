@@ -4,7 +4,8 @@
 --
 -- opts: level (default config.defaultLevel), checkpoint (start at that
 -- checkpoint, 1-based), at (start on the floor of that tile column; for
--- scenes and `make run`), sheet (draw the sprite sheet instead).
+-- scenes and `make run`), row (with at: the first floor at or below that
+-- row), sheet (draw the sprite sheet instead).
 local engineConfig = require("src.config")
 local config = require("src.game.config")
 local World = require("src.game.world")
@@ -39,7 +40,7 @@ local function newWorld(opts, checkpoint)
     return World.new(
         opts.level or config.defaultLevel,
         config.defaultCreature,
-        { checkpoint = checkpoint, at = opts.at }
+        { checkpoint = checkpoint, at = opts.at, row = opts.row }
     )
 end
 
@@ -96,9 +97,11 @@ local function cp(k)
     return { level = "test", checkpoint = k }
 end
 
--- Level 1 on the floor of a tile column.
-local function edge(at)
-    return { level = "edge", at = at }
+-- Level 1 on the topmost floor of a tile column, or with `row` on the
+-- first floor at or below it (row 30 reaches the main path under the
+-- canopy).
+local function edge(at, row)
+    return { level = "edge", at = at, row = row }
 end
 
 -- 0..max and back at `speed` px per frame.
@@ -131,12 +134,15 @@ end
 Game.scenes = {
     { name = "sheet", opts = { sheet = true }, frames = 1 },
     { name = "edge_start", opts = { level = "edge" }, frames = 1 },
-    { name = "edge_canopy", opts = edge(70), frames = 1 },
-    { name = "edge_crawler", opts = edge(79), frames = 1 },
+    { name = "edge_stack", opts = edge(56), frames = 1 },
+    { name = "edge_canopy_a", opts = edge(76), frames = 1 },
+    { name = "edge_pods", opts = edge(78), frames = 40 },
+    { name = "edge_crawler", opts = edge(79, 30), frames = 1 },
+    { name = "edge_thorn_shade", opts = edge(87, 30), frames = 1 },
     { name = "edge_lantern", opts = { level = "edge", checkpoint = 1 }, frames = 1 },
     {
         name = "edge_dash",
-        opts = edge(101),
+        opts = edge(122),
         frames = 33,
         input = function(t)
             t.hold("right", 0, 32)
@@ -144,20 +150,34 @@ Game.scenes = {
             t.press("ability", 26)
         end,
     },
-    { name = "edge_cache", opts = edge(133), frames = 1 },
     {
         name = "edge_duck",
-        opts = edge(147),
+        opts = edge(139),
         frames = 60,
         input = function(t)
             t.hold("down", 0, 59)
         end,
     },
-    { name = "edge_bridge", opts = edge(220), frames = 1 },
-    { name = "edge_goal", opts = edge(283), frames = 1 },
+    { name = "edge_lift", opts = edge(149), frames = 200 },
+    { name = "edge_canopy_b", opts = edge(158), frames = 1 },
+    {
+        name = "edge_crumble",
+        opts = edge(185),
+        frames = 40,
+        input = function(t)
+            t.hold("right", 0, 39)
+            t.hold("jump", 8, 9)
+        end,
+    },
+    { name = "edge_cache", opts = edge(217), frames = 1 },
+    { name = "edge_ferry", opts = edge(167), frames = 150 },
+    { name = "edge_lantern2", opts = { level = "edge", checkpoint = 2 }, frames = 1 },
+    { name = "edge_pit_shade", opts = edge(245), frames = 1 },
+    { name = "edge_bridge", opts = edge(264), frames = 1 },
+    { name = "edge_goal", opts = edge(323), frames = 1 },
     {
         name = "edge_won",
-        opts = edge(284),
+        opts = edge(324),
         frames = 60,
         input = function(t)
             t.hold("right", 0, 59)
