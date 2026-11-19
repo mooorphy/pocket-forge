@@ -125,10 +125,14 @@ Phase C state: no title or menus yet, the game starts straight in level 1
 (`src/game/levels/edge.lua`); A or Start restarts after the end.
 `make run OPTS="checkpoint=1"` starts at a checkpoint, `OPTS="at=147"` on
 the floor of a tile column, `OPTS="level=test"` in the development level
-(`levels/test.lua`, mechanics lab for most sims).
+(`levels/test.lua`, mechanics lab for most sims), `OPTS="level=climb"` in
+the vertical development level (`levels/climb.lua`, 2.5 screens high, for
+the camera and the vertical backdrop).
 
 - `src/game/platformer/`: genre modules without Lumen content (physics with
-  dash and crouch, level builder, reach, level check, camera). Pure.
+  dash and crouch, level builder, reach and reachability graph, level
+  check, camera on both axes
+  with dead zone and look-down). Pure.
 - `src/game/levels/`: level definitions, `entities.lua` (Lumen's builder
   helpers), `init.lua` (registry, build). Pure.
 - `src/game/art/`: generated art as colour grids (palette roles, tiles,
@@ -143,4 +147,8 @@ the floor of a tile column, `OPTS="level=test"` in the development level
 - Sims in `tests/sim/` use reactive bots (`tests/sim/lib/bots.lua`) that
   read positions from the snapshot, so they survive physics tuning;
   `bots.route` runs a level along jump columns, duck ranges and stomps.
-  Level gaps and `b.gate` caches are proven by `make game-check`.
+  `make game-check` proves reachability on a graph of simulated moves
+  (`platformer/reach_graph.lua`): goal, checkpoints, every mote, no dead
+  ends, `b.cache` regions only with the dash. Moves are sampled, so a
+  mote it calls unreachable may still be reachable by hand: move it or
+  prove it with a sim.

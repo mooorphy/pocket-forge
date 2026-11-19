@@ -15,6 +15,7 @@ return function(b)
             c.w,
             c.h,
             {
+                collect = true,
                 taken = false,
             }
         )

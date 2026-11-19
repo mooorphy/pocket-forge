@@ -6,11 +6,13 @@ local entities = require("src.game.levels.entities")
 
 local levels = {}
 
--- Every level, in play order; "test" (the development level) comes last
--- and is not part of the run.
+-- Every level, in play order; the development levels "test" (mechanics)
+-- and "climb" (vertical levels, camera) come last and are not part of the
+-- run.
 levels.list = {
     require("src.game.levels.edge"),
     require("src.game.levels.test"),
+    require("src.game.levels.climb"),
 }
 
 levels.byId = {}

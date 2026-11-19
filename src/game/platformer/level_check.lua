@@ -1,17 +1,24 @@
--- Static level validation: one start, one goal, at least one checkpoint,
--- every box in bounds and out of solid tiles, walkers on floor, and every
--- gap on the main path clearable by every creature (src/game/platformer/
--- reach.lua) with a safety margin over perfect play. Ability gates
--- (`b.gate`) must stand on floor at both ends, and every creature must
--- make the jump with its ability (with the margin) but not without it,
--- even with perfect play.
--- Returns a list of { tx, ty, reason }.
+-- Static level validation. Returns a list of { tx, ty, reason }.
 --
--- Limits: a gap is a run of columns without any floor tile, measured
--- between the topmost floor of its edge columns. Tunnels and ceilings are
--- not checked; the sims cover them.
+-- Structure: one start, one goal, at least one checkpoint, every box in
+-- bounds and out of solid tiles, walkers on floor.
+--
+-- Reachability, for every creature (reach_graph.lua: floor segments and
+-- moves simulated with the real physics against the level's tiles):
+--   - the start and every checkpoint's spawn stand on floor; every
+--     checkpoint is reachable from the start
+--   - the goal is reachable from the start and from every checkpoint
+--   - every collectible (`collect` entities) is reachable from the start
+--   - no dead ends: from every segment reachable from the start the goal
+--     is still reachable
+--   - every cache (`b.cache`) holds collectibles, they are reachable with
+--     the ability, and not even perfect play reaches them without it from
+--     anywhere the player gets to without passing through the cache
+-- These use a human margin: horizontal speeds (run, dash) divided by
+-- opts.margin. They run once the structure is sound. Enemies, moving and
+-- crumbling platforms are left to the sims.
 local LB = require("src.game.platformer.level_builder")
-local Reach = require("src.game.platformer.reach")
+local Graph = require("src.game.platformer.reach_graph")
 
 local floor = math.floor
 
@@ -34,101 +41,180 @@ local function boxProblems(L, box, label, out)
     end
 end
 
--- Topmost floor row of a column, or nil when the column has none.
-local function surface(L, x)
-    for y = 0, L.H - 1 do
-        if LB.isFloor(LB.tileAt(L, x, y)) then
-            return y
-        end
+-- The creature's physics with horizontal speeds divided by margin, and
+-- without the dash unless `ability`.
+local function physics(P, margin, ability)
+    local p = {}
+    for k, v in pairs(P) do
+        p[k] = v
     end
-    return nil
+    p.run = P.run / margin
+    if P.dash and ability then
+        p.dash = {}
+        for k, v in pairs(P.dash) do
+            p.dash[k] = v
+        end
+        p.dash.speed = P.dash.speed / margin
+    else
+        p.dash = nil
+    end
+    return p
 end
 
-local function gapProblems(L, creatures, margin, out)
-    local T = L.T
-    local x = 1
-    while x < L.W do
-        if surface(L, x) == nil and surface(L, x - 1) ~= nil then
-            local x0 = x
-            while x < L.W and surface(L, x) == nil do
-                x = x + 1
+local function tileOf(L, box)
+    return floor((box.x + box.w / 2) / L.T), floor((box.y + box.h / 2) / L.T)
+end
+
+-- Every segment with a path into the set `into` (the set included).
+local function leadingTo(g, into)
+    local back = {}
+    for _, seg in ipairs(g.segs) do
+        for to in pairs(seg.edges) do
+            back[to] = back[to] or {}
+            back[to][#back[to] + 1] = seg.id
+        end
+    end
+    local seen, queue = {}, {}
+    for id in pairs(into) do
+        seen[id] = true
+        queue[#queue + 1] = id
+    end
+    local i = 1
+    while i <= #queue do
+        for _, from in ipairs(back[queue[i]] or {}) do
+            if not seen[from] then
+                seen[from] = true
+                queue[#queue + 1] = from
             end
-            if x < L.W then
-                local fromTop = surface(L, x0 - 1)
-                local dh = (fromTop - surface(L, x)) * T
-                local failed = {}
-                for _, c in ipairs(creatures) do
-                    local need = ((x - x0) * T - c.w) * margin
-                    local reach = Reach.best(c.phys, dh)
-                    if reach < need then
-                        failed[#failed + 1] = ("%s reaches %.1f px, needs %.1f with margin %.2f"):format(
-                            c.id,
-                            reach,
-                            need,
-                            margin
-                        )
+        end
+        i = i + 1
+    end
+    return seen
+end
+
+local function graphProblems(L, c, opts, out)
+    local T = L.T
+    local function problem(tx, ty, reason, ...)
+        out[#out + 1] = { tx = tx, ty = ty, reason = c.id .. ": " .. reason:format(...) }
+    end
+
+    -- Targets: the goal first, then the collectibles.
+    local targets, items = { L.goal }, {}
+    for _, e in ipairs(L.entities) do
+        if e.collect then
+            targets[#targets + 1] = e
+            items[#items + 1] = #targets
+        end
+    end
+    local gopts = { targets = targets, hazardBox = opts.hazardBox }
+    local creature = { w = c.w, h = c.h, phys = physics(c.phys, opts.margin, true) }
+    local g = Graph.build(L, creature, gopts)
+
+    local s = L.start
+    local startSeg = Graph.segAt(g, s.x, s.y)
+    if not startSeg then
+        problem(floor(s.x / T), floor(s.y / T), "cannot stand at the start")
+        return
+    end
+    local seeds = { startSeg }
+    local fromStart = Graph.reach(g, seeds)
+    local touched = Graph.touched(g, fromStart)
+    if not touched[1] then
+        problem(floor(s.x / T), floor(s.y / T), "goal not reachable from the start")
+    end
+    for k, cp in ipairs(L.checkpoints) do
+        local tx, ty = floor(cp.spawn.x / T), floor(cp.spawn.y / T)
+        local seg = Graph.segAt(g, cp.spawn.x, cp.spawn.y)
+        if not seg then
+            problem(tx, ty, "cannot stand at checkpoint %d", k)
+        elseif not fromStart[seg] then
+            problem(tx, ty, "checkpoint %d not reachable from the start", k)
+        else
+            seeds[#seeds + 1] = seg
+            if not Graph.touched(g, Graph.reach(g, { seg }))[1] then
+                problem(tx, ty, "goal not reachable from checkpoint %d", k)
+            end
+        end
+    end
+    for _, i in ipairs(items) do
+        if not touched[i] then
+            local tx, ty = tileOf(L, targets[i])
+            problem(tx, ty, "%s not reachable", targets[i].kind)
+        end
+    end
+
+    local finishing = leadingTo(g, Graph.touching(g, 1))
+    for id in pairs(fromStart) do
+        if not finishing[id] then
+            local seg = g.segs[id]
+            problem(seg.x0, seg.row, "dead end: the goal is not reachable from here")
+        end
+    end
+
+    local plain
+    for _, region in ipairs(L.caches) do
+        local inside = {}
+        for _, i in ipairs(items) do
+            local tx, ty = tileOf(L, targets[i])
+            if tx >= region.x0 and tx <= region.x1 and ty >= region.y0 and ty <= region.y1 then
+                inside[#inside + 1] = i
+            end
+        end
+        if #inside == 0 then
+            problem(region.x0, region.y0, "cache holds no collectible")
+        else
+            -- Where the player gets without passing through the cache.
+            local avoid = {}
+            for _, seg in ipairs(g.segs) do
+                for _, i in ipairs(inside) do
+                    if seg.stands[i] then
+                        avoid[seg.id] = true
                     end
                 end
-                if #failed > 0 then
-                    out[#out + 1] = {
-                        tx = x0,
-                        ty = fromTop,
-                        reason = ("gap of %d tiles: %s"):format(x - x0, table.concat(failed, "; ")),
-                    }
-                end
             end
-        else
-            x = x + 1
-        end
-    end
-end
-
-local function gateProblems(L, creatures, margin, out)
-    local T = L.T
-    for _, g in ipairs(L.gates) do
-        local function problem(reason)
-            out[#out + 1] = { tx = g.fromTx, ty = g.fromTop, reason = "gate: " .. reason }
-        end
-        if
-            not LB.isFloor(LB.tileAt(L, g.fromTx, g.fromTop))
-            or not LB.isFloor(LB.tileAt(L, g.toTx, g.toTop))
-        then
-            problem("both ends must be floor tiles")
-        else
-            local dist = (g.toTx - g.fromTx - 1) * T
-            local dh = (g.fromTop - g.toTop) * T
-            for _, c in ipairs(creatures) do
-                local with, without = Reach.gap(c.phys, dh, true), Reach.gap(c.phys, dh, false)
-                local need = (dist - c.w) * margin
-                if with < need then
-                    problem(
-                        ("%s reaches %.1f px with its ability, needs %.1f with margin %.2f"):format(
-                            c.id,
-                            with,
-                            need,
-                            margin
-                        )
-                    )
+            local outside = {}
+            for id in pairs(Graph.reach(g, seeds, avoid)) do
+                outside[#outside + 1] = id
+            end
+            plain = plain
+                or Graph.build(L, { w = c.w, h = c.h, phys = physics(c.phys, 1, false) }, gopts)
+            local function hits(seg)
+                for _, i in ipairs(inside) do
+                    if seg.touches[i] then
+                        return true
+                    end
                 end
-                if without >= dist - c.w then
-                    problem(
-                        ("%s makes it without its ability (%.1f px of %.1f)"):format(
-                            c.id,
-                            without,
-                            dist - c.w
-                        )
-                    )
+                return false
+            end
+            local reached = false
+            for id in pairs(Graph.reach(plain, outside)) do
+                reached = reached or hits(plain.segs[id])
+            end
+            if reached then
+                -- Name a segment it is done from in one move, when there is one.
+                local from = ""
+                for _, id in ipairs(outside) do
+                    local seg, direct = plain.segs[id], hits(plain.segs[id])
+                    for to in pairs(seg.edges) do
+                        direct = direct or (avoid[to] and hits(plain.segs[to]))
+                    end
+                    if direct then
+                        from = (" (from the floor at tile %d,%d)"):format(seg.x0, seg.row)
+                        break
+                    end
                 end
+                problem(region.x0, region.y0, "cache reachable without the ability%s", from)
             end
         end
     end
 end
 
--- creatures: list of { id, w, h, phys }. opts.margin: gaps must be
--- clearable with this factor of slack over perfect play (default 1).
+-- creatures: list of { id, w, h, phys }. opts.margin: horizontal speeds
+-- are divided by it (default 1); opts.hazardBox: the part of a hazard
+-- tile that hurts (default the whole tile).
 function LevelCheck.check(L, creatures, opts)
     local out = {}
-    local margin = opts and opts.margin or 1
+    opts = { margin = opts and opts.margin or 1, hazardBox = opts and opts.hazardBox }
     local function count(list, label, wanted)
         if #list ~= wanted then
             out[#out + 1] = {
@@ -168,8 +254,11 @@ function LevelCheck.check(L, creatures, opts)
             end
         end
     end
-    gapProblems(L, creatures, margin, out)
-    gateProblems(L, creatures, margin, out)
+    if #out == 0 then
+        for _, c in ipairs(creatures) do
+            graphProblems(L, c, opts, out)
+        end
+    end
     return out
 end
 

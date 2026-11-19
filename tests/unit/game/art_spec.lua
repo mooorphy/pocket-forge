@@ -75,12 +75,36 @@ describe("art sheet", function()
         end
     end)
 
-    it("makes the sky screen-sized and the layers seamless strips", function()
-        assert.are.same({ engineConfig.VW, engineConfig.VH }, { byName.sky.w, byName.sky.h })
+    it("makes the sky screen-wide and taller, and the layers seamless strips", function()
+        assert.are.same({ engineConfig.VW, backdrop.SKY_H }, { byName.sky.w, byName.sky.h })
+        assert.is_true(backdrop.SKY_H > engineConfig.VH)
+        local far = byName[backdrop.FAR.name]
+        assert.are.same({ backdrop.LAYER_W, engineConfig.VH - backdrop.FAR.y }, { far.w, far.h })
         for _, layer in ipairs(backdrop.LAYERS) do
-            local g = byName[layer.name]
-            assert.are.equal(backdrop.LAYER_W, g.w, layer.name)
-            assert.are.equal(engineConfig.VH - layer.y, g.h, layer.name)
+            local function size(piece, h)
+                local g = byName[layer.name .. "_" .. piece]
+                assert.are.same({ backdrop.LAYER_W, h }, { g.w, g.h }, layer.name .. piece)
+            end
+            size("strip", backdrop.STRIP_H)
+            size("top", layer.topH)
+            size("bottom", layer.bottomH)
+        end
+    end)
+
+    it("tiles the trunk strips vertically: the bark streaks repeat", function()
+        assert.are.equal(0, backdrop.STRIP_H % 5)
+    end)
+
+    it("draws trunks into every row of a strip", function()
+        for _, layer in ipairs(backdrop.LAYERS) do
+            local g = byName[layer.name .. "_strip"]
+            for y = 0, g.h - 1 do
+                local any = false
+                for x = 0, g.w - 1 do
+                    any = any or g[y * g.w + x + 1] ~= false
+                end
+                assert.is_true(any, layer.name .. " row " .. y)
+            end
         end
     end)
 end)

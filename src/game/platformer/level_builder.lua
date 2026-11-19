@@ -21,7 +21,7 @@ LevelBuilder.HAZARD = "^"
 --   checkpoint  { w, h } of a checkpoint box
 --   extend      optional function(b, L) adding the game's entity helpers
 -- Returns the level: { id, name, W, H, T, grid, start, starts, goal, goals,
--- checkpoints, entities, gates }.
+-- checkpoints, entities, caches }.
 function LevelBuilder.build(def, opts)
     local T, W, H = opts.T, def.W, def.H
     local grid = {}
@@ -43,7 +43,7 @@ function LevelBuilder.build(def, opts)
         goals = {},
         checkpoints = {},
         entities = {},
-        gates = {}, -- jumps that must need the ability (optional caches)
+        caches = {}, -- regions only the ability reaches (b.cache)
     }
 
     local function set(x, y, c)
@@ -106,7 +106,8 @@ function LevelBuilder.build(def, opts)
             active = false,
         }
     end
-    -- Generic entity: a box plus game fields. `walker` entities need floor
+    -- Generic entity: a box plus game fields. `collect` entities must be
+    -- reachable (the level check proves it); `walker` entities need floor
     -- below them (the level check verifies it).
     function b.entity(kind, x, y, w, h, fields)
         local e = { kind = kind, x = x, y = y, w = w, h = h }
@@ -116,11 +117,11 @@ function LevelBuilder.build(def, opts)
         L.entities[#L.entities + 1] = e
         return e
     end
-    -- An ability gate: the jump from the right edge of tile column fromTx
-    -- (standing on row fromTop) to the left edge of column toTx (landing on
-    -- row toTop) must need the ability. The level check proves it.
-    function b.gate(fromTx, fromTop, toTx, toTop)
-        L.gates[#L.gates + 1] = { fromTx = fromTx, fromTop = fromTop, toTx = toTx, toTop = toTop }
+    -- An optional cache: the collectibles in the tile region x0..x1,
+    -- y0..y1 must be reachable with the creature's ability but not
+    -- without it. The level check proves it.
+    function b.cache(x0, y0, x1, y1)
+        L.caches[#L.caches + 1] = { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
     end
     if opts.extend then
         opts.extend(b, L)

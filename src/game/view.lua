@@ -126,14 +126,38 @@ local function buildBatch(L)
     return batch
 end
 
-local function drawBackdrop(lg, camX)
-    quad(lg, "sky", 0, 0)
-    local W = backdrop.LAYER_W
+-- A layer piece at screen row y, repeated across the screen from x off.
+local function band(lg, name, off, y)
+    quad(lg, name, off, y)
+    if off + backdrop.LAYER_W < VW then
+        quad(lg, name, off + backdrop.LAYER_W, y)
+    end
+end
+
+-- camY runs from 0 (level top in view) to maxY (level bottom in view);
+-- each layer scrolls its share of it. Pieces off the screen are skipped.
+local function drawBackdrop(lg, camX, camY, maxY)
+    local skyRange = backdrop.SKY_H - VH
+    local skyY = maxY > 0 and floor(skyRange * camY / maxY) or skyRange
+    quad(lg, "sky", 0, -skyY)
+    local W, up = backdrop.LAYER_W, maxY - camY
+    local far = backdrop.FAR
+    local farY = far.y + floor(up * far.parallax)
+    if farY < VH then
+        band(lg, far.name, -(floor(camX * far.parallax) % W), farY)
+    end
     for _, layer in ipairs(backdrop.LAYERS) do
-        local off = -(floor(camX * layer.parallax) % W)
-        quad(lg, layer.name, off, layer.y)
-        if off + W < VW then
-            quad(lg, layer.name, off + W, layer.y)
+        local p = layer.parallax
+        local off, scroll = -(floor(camX * p) % W), floor(camY * p)
+        for y = -(scroll % backdrop.STRIP_H), VH - 1, backdrop.STRIP_H do
+            band(lg, layer.name .. "_strip", off, y)
+        end
+        if layer.topH > scroll then
+            band(lg, layer.name .. "_top", off, -scroll)
+        end
+        local bottomY = VH - layer.bottomH + floor(up * p)
+        if bottomY < VH then
+            band(lg, layer.name .. "_bottom", off, bottomY)
         end
     end
 end
@@ -293,12 +317,12 @@ function view.draw(world, anim, effects)
         batch = buildBatch(L)
         batches[world.levelId] = batch
     end
-    local camX = floor(world.camera.x)
+    local camX, camY = floor(world.camera.x), floor(world.camera.y)
     lg.clear(P.ink)
     lg.setColor(1, 1, 1)
-    drawBackdrop(lg, camX)
+    drawBackdrop(lg, camX, camY, math.max(0, world.levelH - VH))
     lg.push()
-    lg.translate(-camX, 0)
+    lg.translate(-camX, -camY)
     lg.draw(batch)
     drawGlows(lg, world)
     drawLanterns(lg, world)

@@ -179,14 +179,46 @@ describe("physics", function()
 end)
 
 describe("reach", function()
-    it("gets farther with the ability and less far uphill", function()
-        assert.is_true(Reach.gap(DASH, 0, true) > Reach.gap(DASH, 0, false) + 25)
-        assert.is_true(Reach.gap(P, 24, false) < Reach.gap(P, 0, false))
-        assert.is_true(Reach.gap(P, -24, false) > Reach.gap(P, 0, false))
+    -- Ground on row 10, a ledge `up` rows higher at cols 8-11, optionally
+    -- a ceiling over the run-up.
+    local function ledge(up, ceiling)
+        return build(40, 12, function(b)
+            b.ground(0, 39, 10)
+            b.block(8, 11, 10 - up, 10 - up)
+            if ceiling then
+                b.block(0, 7, 6, 6)
+            end
+        end)
+    end
+    local jump = { dir = 1, jump = true, run = true }
+
+    it("lands on a ledge within the jump height, not above it", function()
+        assert.are.equal(48, Reach.fly(ledge(4), P, 7, 7, 40, 80, jump).y + 7)
+        assert.are.equal(80, Reach.fly(ledge(6), P, 7, 7, 40, 80, jump).y + 7)
     end)
 
-    it("returns 0 above the jump height", function()
-        assert.are.equal(0, Reach.gap(P, 60, false))
+    it("bumps into ceilings", function()
+        assert.are.equal(80, Reach.fly(ledge(4, true), P, 7, 7, 40, 80, jump).y + 7)
+    end)
+
+    it("crosses a gap with the dash that a plain jump falls into", function()
+        local L = build(40, 12, function(b)
+            b.ground(0, 9, 10)
+            b.ground(20, 39, 10)
+        end)
+        assert.is_nil(Reach.fly(L, DASH, 7, 7, 73, 80, jump))
+        local dashed = { dir = 1, jump = true, run = true, dash = "apex" }
+        assert.is_true(Reach.fly(L, DASH, 7, 7, 73, 80, dashed).x >= 160)
+    end)
+
+    it("ends at a hazard when visit says so", function()
+        local calls = 0
+        local b = Reach.fly(ledge(4), P, 7, 7, 40, 80, jump, function()
+            calls = calls + 1
+            return calls < 5
+        end)
+        assert.is_nil(b)
+        assert.are.equal(5, calls)
     end)
 end)
 
@@ -196,12 +228,16 @@ describe("level check", function()
         { id = "big", w = 9, h = 12, phys = P },
     }
 
-    local function reasons(L)
-        local list = {}
-        for _, p in ipairs(LevelCheck.check(L, creatures)) do
-            list[#list + 1] = p.reason
+    local function reasons(L, list)
+        local out = {}
+        for _, p in ipairs(LevelCheck.check(L, list or creatures)) do
+            out[#out + 1] = p.reason
         end
-        return table.concat(list, "\n")
+        return table.concat(out, "\n")
+    end
+
+    local function mote(b, tx, ty)
+        b.entity("mote", tx * T + 1, ty * T + 1, 5, 5, { collect = true })
     end
 
     it("passes a sound level", function()
@@ -211,14 +247,14 @@ describe("level check", function()
             b.start(1, 8)
             b.checkpoint(16, 8)
             b.goal(26, 8)
+            mote(b, 16, 5)
         end)
         assert.are.equal("", reasons(L))
     end)
 
-    it("lists every problem of a broken level", function()
+    it("lists every structural problem", function()
         local L = build(60, 10, function(b)
             b.ground(0, 9, 8)
-            b.ground(30, 59, 8) -- 20-tile gap: nobody makes it
             b.start(1, 8)
             b.start(2, 8)
             b.entity("crawler", 40, 50, 8, 6, { walker = true })
@@ -230,93 +266,243 @@ describe("level check", function()
         assert.matches("expected at least one checkpoint", r, 1, true)
         assert.matches("mote inside a solid tile", r, 1, true)
         assert.matches("crawler has no floor below it", r, 1, true)
-        assert.matches("gap of 20 tiles: small reaches", r, 1, true)
-        assert.matches("big reaches", r, 1, true)
     end)
 
-    it("proves an ability gate needs the ability", function()
-        -- gateTop: the row the gate claims to land on (default the ledge's).
-        local function gated(toTx, toTop, gateTop)
+    it("names only the creatures that cannot reach the goal", function()
+        local function gap(tiles)
+            return build(50, 10, function(b)
+                b.ground(0, 9, 8)
+                b.ground(10 + tiles, 49, 8)
+                b.start(1, 8)
+                b.checkpoint(2, 8)
+                b.goal(44, 8)
+            end)
+        end
+        -- 10 tiles: the dash makes it, a plain jump not.
+        local r = reasons(gap(10))
+        assert.matches("big: goal not reachable from the start", r, 1, true)
+        assert.matches("big: goal not reachable from checkpoint 1", r, 1, true)
+        assert.is_nil(r:find("small:", 1, true))
+        -- 20 tiles: nobody.
+        assert.matches("small: goal not reachable from the start", reasons(gap(20)), 1, true)
+    end)
+
+    it("counts ceilings", function()
+        -- A step 3 tiles up at col 15; with a ceiling 4 tiles above the
+        -- floor over the run-up, the jump bumps its head.
+        local function step(ceiling)
             return build(40, 12, function(b)
                 b.ground(0, 39, 10)
-                b.block(4, 6, 7, 9) -- stump, top row 7
-                b.block(toTx, toTx + 3, toTop, toTop) -- ledge
+                b.block(15, 39, 7, 9)
+                if ceiling then
+                    b.block(0, 14, 6, 6)
+                end
+                b.start(1, 10)
+                b.checkpoint(30, 7)
+                b.goal(34, 7)
+            end)
+        end
+        local small = { creatures[1] }
+        assert.are.equal("", reasons(step(false), small))
+        assert.matches("goal not reachable from the start", reasons(step(true), small), 1, true)
+    end)
+
+    it("finds a collectible out of reach and a dead end", function()
+        local L = build(40, 16, function(b)
+            b.ground(0, 39, 8)
+            b.block(10, 12, 8, 13, LB.AIR) -- a well 6 tiles deep
+            b.start(1, 8)
+            b.checkpoint(20, 8)
+            b.goal(34, 8)
+            mote(b, 25, 1)
+        end)
+        local r = reasons(L, { creatures[1] })
+        assert.matches("small: mote not reachable", r, 1, true)
+        assert.matches("small: dead end", r, 1, true)
+    end)
+
+    it("ends a move at hazards", function()
+        -- Thorns 2 tiles wide and `tall` tiles high on the floor.
+        local function thorns(tall)
+            return build(40, 10, function(b)
+                b.ground(0, 39, 8)
+                b.block(10, 11, 8 - tall, 7, LB.HAZARD)
+                b.start(1, 8)
+                b.checkpoint(2, 8)
+                b.goal(34, 8)
+            end)
+        end
+        local big = { creatures[2] }
+        assert.are.equal("", reasons(thorns(1), big))
+        assert.matches("goal not reachable", reasons(thorns(5), big), 1, true)
+    end)
+
+    it("proves a cache needs the ability", function()
+        -- From a stump (top row 7) to a ledge at toTx with motes above it.
+        local function cache(toTx, empty)
+            return build(40, 12, function(b)
+                b.ground(0, 39, 10)
+                b.block(4, 6, 7, 9)
+                b.block(toTx, toTx + 3, 4, 4)
+                if not empty then
+                    for tx = toTx, toTx + 3 do
+                        mote(b, tx, 3)
+                    end
+                end
+                b.cache(toTx, 3, toTx + 3, 3)
                 b.start(1, 10)
                 b.checkpoint(30, 10)
                 b.goal(34, 10)
-                b.gate(6, 7, toTx, gateTop or toTop)
             end)
         end
-        local dashOnly = { creatures[1] }
+        local small = { creatures[1] }
         -- 3 up and 10 across: only with the dash.
-        assert.are.equal(0, #LevelCheck.check(gated(17, 4), dashOnly))
+        assert.are.equal("", reasons(cache(17), small))
         -- 3 up and 5 across: a plain jump makes it.
-        assert.matches(
-            "without its ability",
-            LevelCheck.check(gated(12, 4), dashOnly)[1].reason,
-            1,
-            true
-        )
+        assert.matches("cache reachable without the ability", reasons(cache(12), small), 1, true)
         -- 3 up and 15 across: not even with the dash.
-        assert.matches(
-            "with its ability",
-            LevelCheck.check(gated(22, 4), dashOnly)[1].reason,
-            1,
-            true
-        )
-        -- An end in the air.
-        assert.matches("floor", LevelCheck.check(gated(17, 4, 3), dashOnly)[1].reason, 1, true)
-    end)
-
-    it("names only the creatures that fall short of a gap", function()
-        local L = build(40, 10, function(b)
-            b.ground(0, 9, 8)
-            b.ground(20, 39, 8) -- 10 tiles: the dash makes it, a plain jump not
-            b.start(1, 8)
-            b.checkpoint(24, 8)
-            b.goal(34, 8)
-        end)
-        local r = reasons(L)
-        assert.matches("big reaches", r, 1, true)
-        assert.is_nil(r:find("small reaches", 1, true))
+        assert.matches("mote not reachable", reasons(cache(22), small), 1, true)
+        assert.matches("cache holds no collectible", reasons(cache(17, true), small), 1, true)
     end)
 end)
 
 describe("camera", function()
-    local cfg = { lookahead = 20, aheadSpeed = 60 }
+    local cfg = {
+        lookahead = 20,
+        aheadSpeed = 60,
+        rest = 100,
+        deadTop = 50,
+        deadBottom = 120,
+        settleSpeed = 120,
+        lookDown = { minFall = 150, delay = 0.1, max = 40, speed = 120 },
+    }
+    local bounds = { w = 1000, h = 600, viewW = 200, viewH = 160 }
+
+    local function focus(x, y, opts)
+        opts = opts or {}
+        return {
+            x = x,
+            y = y,
+            facing = opts.facing or 1,
+            grounded = opts.grounded ~= false,
+            vy = opts.vy or 0,
+        }
+    end
+
+    local function snapped(y)
+        local cam = Camera.new()
+        Camera.snap(cam, focus(500, y), bounds, cfg)
+        return cam
+    end
 
     it("snaps ahead of the focus and stays inside the level", function()
         local cam = Camera.new()
-        Camera.snap(cam, 300, 1, 1000, 200, cfg)
+        Camera.snap(cam, focus(300, 300), bounds, cfg)
         assert.are.equal(300 - 100 + 20, cam.x)
-        Camera.snap(cam, 10, -1, 1000, 200, cfg)
+        Camera.snap(cam, focus(10, 300, { facing = -1 }), bounds, cfg)
         assert.are.equal(0, cam.x)
-        Camera.snap(cam, 990, 1, 1000, 200, cfg)
+        Camera.snap(cam, focus(990, 300), bounds, cfg)
         assert.are.equal(800, cam.x)
     end)
 
     it("keeps a whole-pixel distance to a moving focus", function()
         local cam = Camera.new()
-        Camera.snap(cam, 300, 1, 1000, 200, cfg)
+        Camera.snap(cam, focus(300, 300), bounds, cfg)
         for i = 1, 30 do
-            local focus = math.floor(300 + i * 1.6)
-            Camera.update(cam, focus, 1, 1000, 200, cfg, 1 / 60)
-            assert.are.equal(focus - 100 + 20, cam.x)
+            local x = math.floor(300 + i * 1.6)
+            Camera.update(cam, focus(x, 300), bounds, cfg, DT)
+            assert.are.equal(x - 100 + 20, cam.x)
         end
     end)
 
     it("shifts the look-ahead at a steady speed after a turn, and holds a lock", function()
-        local cam = Camera.new()
-        Camera.snap(cam, 500, 1, 1000, 200, cfg)
+        local cam = snapped(300)
         local prev = cam.x
         for _ = 1, 40 do
-            Camera.update(cam, 500, -1, 1000, 200, cfg, 1 / 60)
+            Camera.update(cam, focus(500, 300, { facing = -1 }), bounds, cfg, DT)
             assert.is_true(prev - cam.x <= 1)
             prev = cam.x
         end
         assert.are.equal(500 - 100 - 20, cam.x)
-        cam.lock = 123
-        Camera.snap(cam, 500, 1, 1000, 200, cfg)
-        assert.are.equal(123, cam.x)
+        cam.lock = { x = 123, y = 45 }
+        Camera.snap(cam, focus(500, 300), bounds, cfg)
+        Camera.update(cam, focus(500, 300), bounds, cfg, DT)
+        assert.are.same({ 123, 45 }, { cam.x, cam.y })
+    end)
+
+    it("snaps the feet onto the rest row, inside the level", function()
+        assert.are.equal(300 - 100, snapped(300).y)
+        assert.are.equal(0, snapped(50).y)
+        assert.are.equal(600 - 160, snapped(590).y)
+    end)
+
+    it("holds still through a hop inside the dead zone", function()
+        local cam = snapped(300)
+        local y, vy = 300, -232
+        repeat
+            vy = vy + 650 * DT
+            y = math.min(300, y + vy * DT)
+            Camera.update(
+                cam,
+                focus(500, math.floor(y), { grounded = false, vy = vy }),
+                bounds,
+                cfg,
+                DT
+            )
+            assert.are.equal(200, cam.y)
+        until y >= 300
+        Camera.update(cam, focus(500, 300), bounds, cfg, DT)
+        assert.are.equal(200, cam.y)
+    end)
+
+    it("follows at the dead zone's top edge while rising past it", function()
+        local cam = snapped(300)
+        Camera.update(cam, focus(500, 230, { grounded = false, vy = -200 }), bounds, cfg, DT)
+        assert.are.equal(230 - cfg.deadTop, cam.y)
+    end)
+
+    it("settles at a steady speed after landing higher up", function()
+        local cam = snapped(300)
+        local prev = cam.y
+        for _ = 1, 40 do
+            Camera.update(cam, focus(500, 260), bounds, cfg, DT)
+            assert.is_true(prev - cam.y <= 2)
+            local screen = 260 - cam.y
+            assert.is_true(screen >= cfg.deadTop and screen <= cfg.rest)
+            prev = cam.y
+        end
+        assert.are.equal(260 - 100, cam.y)
+    end)
+
+    it("looks down during a long fall and back after landing", function()
+        local cam = snapped(100)
+        local y = 100
+        for i = 1, 60 do
+            y = y + 230 * DT
+            local feet = math.floor(y)
+            Camera.update(cam, focus(500, feet, { grounded = false, vy = 230 }), bounds, cfg, DT)
+            local screen = feet - cam.y
+            assert.is_true(screen <= cfg.deadBottom, "frame " .. i)
+            assert.are.equal(math.floor(cam.y), cam.y)
+        end
+        assert.are.equal(cfg.deadBottom - cfg.lookDown.max, math.floor(y) - cam.y)
+        local feet = math.floor(y)
+        for _ = 1, 60 do
+            Camera.update(cam, focus(500, feet), bounds, cfg, DT)
+        end
+        assert.are.equal(0, cam.down)
+        assert.are.equal(feet - cfg.rest, cam.y)
+    end)
+
+    it("keeps y at 0 in a level one screen high", function()
+        local flat = { w = 1000, h = 160, viewW = 200, viewH = 160 }
+        local cam = Camera.new()
+        Camera.snap(cam, focus(500, 128), flat, cfg)
+        assert.are.equal(0, cam.y)
+        for i = 1, 60 do
+            local fall = { grounded = false, vy = 230 }
+            Camera.update(cam, focus(500, 128 - 40 + i, fall), flat, cfg, DT)
+            assert.are.equal(0, cam.y)
+        end
     end)
 end)

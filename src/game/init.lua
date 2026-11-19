@@ -101,18 +101,29 @@ local function edge(at)
     return { level = "edge", at = at }
 end
 
--- Sweeps the camera across a whole level and back.
+-- 0..max and back at `speed` px per frame.
+local function pingPong(frame, speed, max)
+    if max <= 0 then
+        return 0
+    end
+    local v = (frame * speed) % (2 * max)
+    return v <= max and v or 2 * max - v
+end
+
+-- Sweeps the camera across a whole level and back, and up and down at
+-- half the speed for levels taller than the screen.
 local function sweep(name, level)
+    local lock = { x = 0, y = 0 }
     return {
         name = name,
         frames = 600,
         opts = { level = level },
         drive = function(inst, frame)
             local w = inst.world
-            local maxX = w.levelW - engineConfig.VW
-            local x = (frame * 2) % (2 * maxX)
-            w.camera.lock = x <= maxX and x or 2 * maxX - x
-            w.camera.x = w.camera.lock
+            lock.x = pingPong(frame, 2, w.levelW - engineConfig.VW)
+            lock.y = pingPong(frame, 1, w.levelH - engineConfig.VH)
+            w.camera.lock = lock
+            w.camera.x, w.camera.y = lock.x, lock.y
         end,
     }
 end
@@ -150,6 +161,18 @@ Game.scenes = {
         frames = 60,
         input = function(t)
             t.hold("right", 0, 59)
+        end,
+    },
+    { name = "climb_bottom", opts = { level = "climb" }, frames = 1 },
+    { name = "climb_mid", opts = { level = "climb", at = 7 }, frames = 1 },
+    { name = "climb_top", opts = { level = "climb", checkpoint = 1 }, frames = 1 },
+    { name = "climb_peak", opts = { level = "climb", at = 30 }, frames = 1 },
+    {
+        name = "climb_fall",
+        opts = { level = "climb", checkpoint = 1 },
+        frames = 110,
+        input = function(t)
+            t.hold("right", 0, 109)
         end,
     },
     { name = "fox_start", opts = cp(0), frames = 1 },
@@ -213,6 +236,7 @@ Game.scenes = {
 Game.bench = {
     sweep("edge_sweep", "edge"),
     sweep("test_sweep", "test"),
+    sweep("climb_sweep", "climb"),
 }
 
 return Game

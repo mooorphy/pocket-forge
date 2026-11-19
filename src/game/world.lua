@@ -47,6 +47,13 @@ function World.new(levelId, creatureId, opts)
         levelW = L.W * L.T,
         levelH = L.H * L.T,
         camera = Camera.new(),
+        camFocus = { x = 0, y = 0, facing = 1, grounded = true, vy = 0 },
+        camBounds = {
+            w = L.W * L.T,
+            h = L.H * L.T,
+            viewW = engineConfig.VW,
+            viewH = engineConfig.VH,
+        },
         events = {},
         eventCount = 0,
         thornBox = { x = 0, y = 0, w = config.thorn.w, h = config.thorn.h },
@@ -103,22 +110,17 @@ function World:placePlayer()
     self:snapCamera()
 end
 
--- The camera follows the creature's centre as drawn (whole pixels), so the
--- creature holds still on screen while running.
+-- The camera follows the creature's centre and feet as drawn (whole
+-- pixels), so the creature holds still on screen while running.
 function World:cameraFocus()
-    local p = self.player
-    return floor(p.x) + floor(p.w / 2)
+    local p, f = self.player, self.camFocus
+    f.x, f.y = floor(p.x) + floor(p.w / 2), floor(p.y) + p.h
+    f.facing, f.grounded, f.vy = p.facing, p.onGround, p.vy
+    return f
 end
 
 function World:snapCamera()
-    Camera.snap(
-        self.camera,
-        self:cameraFocus(),
-        self.player.facing,
-        self.levelW,
-        engineConfig.VW,
-        config.camera
-    )
+    Camera.snap(self.camera, self:cameraFocus(), self.camBounds, config.camera)
 end
 
 function World:lose()
@@ -278,15 +280,7 @@ function World:step(input, dt)
     if self.status == "running" then
         self:updateLanterns()
     end
-    Camera.update(
-        self.camera,
-        self:cameraFocus(),
-        p.facing,
-        self.levelW,
-        engineConfig.VW,
-        config.camera,
-        dt
-    )
+    Camera.update(self.camera, self:cameraFocus(), self.camBounds, config.camera, dt)
 end
 
 function World:snapshot()
@@ -313,6 +307,8 @@ function World:snapshot()
         time = self.time,
         checkpoint = self.checkpoint,
         defeated = self.defeated,
+        camX = self.camera.x,
+        camY = self.camera.y,
         enemies = enemies,
     }
 end

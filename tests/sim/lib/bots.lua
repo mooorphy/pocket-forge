@@ -1,9 +1,11 @@
--- Reactive sim bots for the test level (src/game/levels/test.lua). They
--- read positions from the snapshot instead of fixed frame numbers, so the
--- sims survive physics tuning.
+-- Reactive sim bots for the levels in src/game/levels/. They read
+-- positions from the snapshot instead of fixed frame numbers, so the sims
+-- survive physics tuning.
+local engineConfig = require("src.config")
 local config = require("src.game.config")
 
 local T = config.T
+local VW, VH = engineConfig.VW, engineConfig.VH
 local W = config.creatures[config.defaultCreature].w
 
 local bots = {}
@@ -222,6 +224,53 @@ function bots.route(opts)
             t.down("left")
         end
         prevY = s.y
+    end
+end
+
+-- Climbs along a list of footholds { tx, top }: steers towards the centre
+-- of column tx and, while the foothold is higher, jumps from every floor it
+-- stands on once the foothold is within `reach` px across (default 4
+-- tiles; full jump, released on the ground so the next one fires). A
+-- foothold counts as reached when the body stands on row `top` within a
+-- tile of it; then the next one is the target. stop(snapshot) -> true
+-- releases everything.
+function bots.climb(steps, stop, reach)
+    reach = reach or 4 * T
+    local i, prevY, held, stopped = 1, nil, false, false
+    return function(s, _, t)
+        stopped = stopped or (stop and stop(s))
+        local step = steps[i]
+        if stopped or not step then
+            return
+        end
+        local feet = s.y + s.h
+        local grounded = prevY == s.y and feet % T == 0
+        prevY = s.y
+        local dx = (step[1] + 0.5) * T - centre(s, W)
+        if grounded and feet == step[2] * T and math.abs(dx) <= T then
+            i = i + 1
+            return
+        end
+        if dx > 2 then
+            t.down("right")
+        elseif dx < -2 then
+            t.down("left")
+        end
+        local wantJump = feet > step[2] * T
+            and not (grounded and held)
+            and (held or math.abs(dx) <= reach)
+        if wantJump then
+            t.down("jump")
+        end
+        held = wantJump
+    end
+end
+
+-- A check that fails when the body leaves the visible area below the HUD.
+function bots.onScreen(s)
+    local x, feet = s.x - s.camX, s.y + s.h - s.camY
+    if x < 0 or x + W > VW or feet - s.h < config.hudH or feet > VH then
+        return false, ("off screen at %d,%d (camera %d,%d)"):format(s.x, s.y, s.camX, s.camY)
     end
 end
 

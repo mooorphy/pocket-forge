@@ -81,9 +81,21 @@ config.shade = {
     skim = 14,
 }
 
+-- Vertical values are screen rows of the creature's feet (the view is 160
+-- px high, the HUD covers the top 12).
 config.camera = {
     lookahead = 16, -- px ahead of the creature in its facing direction
     aheadSpeed = 60, -- px/s the look-ahead shifts after a turn
+    rest = 100, -- feet row the camera settles to on the ground
+    deadTop = 52, -- in the air the feet move between these rows freely
+    deadBottom = 120,
+    settleSpeed = 110, -- px/s towards the rest row after landing
+    lookDown = {
+        minFall = 150, -- px/s of falling that counts as a drop
+        delay = 0.12, -- s of such falling before the camera looks down
+        max = 44, -- px it looks ahead downwards
+        speed = 100, -- px/s it shifts in and back out
+    },
 }
 
 -- Creature animation (visual only; src/game/anim.lua). Times in frames
@@ -115,9 +127,10 @@ config.fx = {
     dust = { count = 3, speed = 22, life = 0.25, gravity = 0 }, -- landing
 }
 
--- Levels must be clearable with this factor of slack over perfect play
--- (perfect takeoff at the very edge, ideal ability timing).
-config.levelCheck = { margin = 1.2 }
+-- The level check (src/game/platformer/level_check.lua): levels must be
+-- clearable with horizontal speeds divided by `margin` (slack over perfect
+-- play); `hazardBox` is the part of a hazard tile that hurts.
+config.levelCheck = { margin = 1.2, hazardBox = config.thorn }
 
 -- Until the title flow arrives (phase E): the level and creature a plain
 -- `make run` starts in.

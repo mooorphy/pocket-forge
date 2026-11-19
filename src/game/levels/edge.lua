@@ -8,7 +8,7 @@
 --   dash     a 10-tile pit (cols 105-114) only the dash crosses, motes on
 --            the dash line
 --   cache    from the stump (cols 119-121) only a jump plus dash reaches
---            the high ledge (cols 132-135) with 4 motes; the gate proves
+--            the high ledge (cols 132-135) with 4 motes; the cache proves
 --            it; ground below, so a miss costs nothing
 --   duck     a low shade (col 150) over a row of low motes: duck and crawl
 --   mixed    a crawler between thorns, a 6-tile pit, another crawler
@@ -55,7 +55,7 @@ return {
         -- dash cache
         b.block(119, 121, 12, 14)
         b.block(132, 135, 9, 9)
-        b.gate(121, 12, 132, 9)
+        b.cache(132, 8, 135, 8)
         b.motes(132, 135, 8)
 
         -- duck under the low shade
