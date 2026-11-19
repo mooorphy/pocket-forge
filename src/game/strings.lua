@@ -1,8 +1,8 @@
--- All in-game text (English).
+-- All in-game text (English). Silkscreen covers Latin-1 only.
 return {
-    motes = "MOTES %d/%d",
-    time = "%02d",
-    won = "ALL MOTES FOUND",
-    lost = "TIME IS UP",
-    again = "START: PLAY AGAIN",
+    motes = "%d/%d",
+    time = "%d:%02d",
+    won = "LANTERN LIT",
+    lost = "THE LIGHT FADED",
+    again = "A: TRY AGAIN",
 }

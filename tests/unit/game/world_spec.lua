@@ -1,51 +1,73 @@
-local Contract = require("src.core.contract")
-local InputState = require("src.core.input_state")
 local World = require("src.game.world")
 local config = require("src.game.config")
-local Game = require("src.game")
+local InputState = require("src.core.input_state")
 
-local function idle()
-    local s = InputState.new({ "left", "right", "up", "down", "dash", "restart" })
-    s:update({})
-    return s
+local DT = 1 / 60
+local NAMES = { "left", "right", "jump", "ability" }
+
+local function run(w, frames, held)
+    local input = InputState.new(NAMES)
+    for _ = 1, frames do
+        input:update(held or {})
+        w:step(input, DT)
+    end
 end
 
-describe("stub world", function()
-    it("places the same motes for the same seed, other ones for another", function()
-        local a, b, c = World.new(5), World.new(5), World.new(6)
-        assert.are.same(a.motes, b.motes)
-        assert.are_not.same(a.motes, c.motes)
-        assert.are.equal(config.motes.count, #a.motes)
+describe("world", function()
+    it("starts at a checkpoint with the earlier ones reached", function()
+        local w = World.new("test", "wyrm", { checkpoint = 2 })
+        local s = w:snapshot()
+        assert.are.equal(2, s.checkpoint)
+        assert.are.equal(48 * 8, s.x)
+        assert.are.equal(128 - config.creatures.wyrm.h, s.y)
+        assert.is_true(w.level.checkpoints[1].active)
+        assert.is_false(w.level.checkpoints[3].active)
     end)
 
-    it("keeps seeded motes inside the field and off the walls", function()
-        local f, size = config.field, config.motes.size
-        for seed = 1, 50 do
-            for _, m in ipairs(World.new(seed).motes) do
-                assert.is_true(m.x >= f.x and m.x + size <= f.x + f.w, "seed " .. seed)
-                assert.is_true(m.y >= f.y and m.y + size <= f.y + f.h, "seed " .. seed)
-                for _, w in ipairs(config.walls) do
-                    local hit = m.x < w.x + w.w
-                        and w.x < m.x + size
-                        and m.y < w.y + w.h
-                        and w.y < m.y + size
-                    assert.is_false(hit, "seed " .. seed)
-                end
-            end
-        end
+    it("counts motes once", function()
+        local w = World.new("test", "fox", { checkpoint = 3 })
+        run(w, 100, { right = true })
+        assert.are.equal(3, w.motes)
+        run(w, 10, { left = true })
+        assert.are.equal(3, w.motes)
     end)
 
-    it("stops changing once the run is over", function()
-        local w = World.new(1)
-        w.status = "lost"
-        w:step(idle(), 1 / 60)
-        assert.are.equal(0, w.frame)
+    it("blinks after a hit so a second hit right away does nothing", function()
+        local w = World.new("test", "fox")
+        w:hurt(0)
+        w:hurt(0)
+        assert.are.equal(config.hearts - 1, w.hearts)
+        assert.is_true(w.invuln > 0)
     end)
-end)
 
-describe("stub game", function()
-    it("implements the game contract", function()
-        assert.is_true(Contract.check(Game))
-        assert.is_true(Contract.checkInstance(Game.new(1, {})))
+    it("respawns at the last checkpoint after a fall and loses at 0 hearts", function()
+        local w = World.new("test", "fox", { checkpoint = 1 })
+        w.player.y = w.levelH + 1
+        run(w, 1)
+        assert.are.equal(config.hearts - 1, w.hearts)
+        assert.are.equal(21 * 8, w:snapshot().x)
+        w.hearts = 1
+        w.player.y = w.levelH + 1
+        run(w, 1)
+        assert.are.equal("lost", w.status)
+        assert.are.equal(0, w.hearts)
+    end)
+
+    it("reports events for sound", function()
+        local w = World.new("test", "fox")
+        local input = InputState.new(NAMES)
+        input:update({ jump = true })
+        w:step(input, DT)
+        assert.are.equal(1, w.eventCount)
+        assert.are.equal("jump", w.events[1].type)
+    end)
+
+    it("refuses unknown creatures and checkpoints", function()
+        assert.has_error(function()
+            World.new("test", "owl")
+        end)
+        assert.has_error(function()
+            World.new("test", "fox", { checkpoint = 9 })
+        end)
     end)
 end)

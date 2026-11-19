@@ -16,6 +16,26 @@ describe("timestep", function()
         local ts = Timestep.new(60, 5)
         assert.are.equal(5, ts:advance(1, function() end))
     end)
+
+    it("runs one step per jittery 60 Hz frame and one per two 120 Hz frames", function()
+        local ts = Timestep.new(60, 5)
+        for i = 1, 200 do
+            local jitter = (i % 3 - 1) * 0.0008
+            assert.are.equal(1, ts:advance(1 / 60 + jitter, function() end))
+        end
+        local fast, total = Timestep.new(60, 5), 0
+        for i = 1, 200 do
+            total = total
+                + fast:advance(1 / 120 + (i % 2 == 0 and 0.0004 or -0.0004), function() end)
+            assert.are.equal(math.floor(i / 2), total)
+        end
+    end)
+
+    it("leaves frame times far from a step alone", function()
+        local ts = Timestep.new(60, 5, 0.001)
+        ts:advance(0.010, function() end)
+        assert.is_true(math.abs(ts.acc - 0.010) < 1e-9)
+    end)
 end)
 
 describe("input state", function()

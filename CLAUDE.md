@@ -113,9 +113,24 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
   runs when the tree has changes.
 - Commit only when the developer asks; never push without an explicit yes.
 
-## Game: stub
+## Game: Lumen (Milestone 2, in progress)
 
-Placeholder until Milestone 2 replaces it with the demo game Lumen. One
-screen: move with the D-pad, dash with A, collect 3 seeded motes before 20 s
-run out; Start or A restarts after the end. Logic in `src/game/world.lua`,
-drawing in `src/game/view.lua`.
+A small platformer in a night forest (spec: `docs/milestones/m2.md`). Two
+creatures: the wisp-fox (small, fast, B = air dash that defeats enemies)
+and the moth-wyrm (bigger, slower, hold B while falling = glide). A jumps,
+the D-pad runs. Motes are the score, lanterns are checkpoints, the great
+lantern ends a level; thorns, pits, crawlers and flutter-shades cost hearts.
+
+Phase B state: no title or menus yet, the game starts straight in the test
+level (`src/game/levels/test.lua`); A or Start restarts after the end.
+`make run OPTS="creature=wyrm checkpoint=2"` picks creature and checkpoint.
+
+- `src/game/platformer/`: genre modules without Lumen content (physics with
+  dash and glide, level builder, reach, level check, camera). Pure.
+- `src/game/levels/`: level definitions, `entities.lua` (Lumen's builder
+  helpers), `init.lua` (registry, build). Pure.
+- `src/game/world.lua`: Lumen's rules; `view.lua`: drawing (rectangles
+  until the art pass); `check.lua`: every level passes the level check for
+  both creatures; `config.lua`: creatures are data (physics per creature).
+- Sims in `tests/sim/` use reactive bots (`tests/sim/lib/bots.lua`) that
+  read positions from the snapshot, so they survive physics tuning.
