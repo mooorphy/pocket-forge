@@ -129,7 +129,7 @@ returns a function that returns a list of problems:
 
 ```lua
 return function()
-    return { { where = "level 2, tile 14,9", reason = "gap too wide for the wyrm" } }
+    return { { where = "level 2, tile 14,9", reason = "gap too wide even with the dash" } }
 end
 ```
 

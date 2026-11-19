@@ -21,7 +21,7 @@ LevelBuilder.HAZARD = "^"
 --   checkpoint  { w, h } of a checkpoint box
 --   extend      optional function(b, L) adding the game's entity helpers
 -- Returns the level: { id, name, W, H, T, grid, start, starts, goal, goals,
--- checkpoints, entities, optional }.
+-- checkpoints, entities, gates }.
 function LevelBuilder.build(def, opts)
     local T, W, H = opts.T, def.W, def.H
     local grid = {}
@@ -43,7 +43,7 @@ function LevelBuilder.build(def, opts)
         goals = {},
         checkpoints = {},
         entities = {},
-        optional = {}, -- column ranges off the main path (ability caches)
+        gates = {}, -- jumps that must need the ability (optional caches)
     }
 
     local function set(x, y, c)
@@ -116,10 +116,11 @@ function LevelBuilder.build(def, opts)
         L.entities[#L.entities + 1] = e
         return e
     end
-    -- Columns x0..x1 are off the main path: their gaps only need to be
-    -- clearable by one creature (an ability cache).
-    function b.optional(x0, x1)
-        L.optional[#L.optional + 1] = { x0 = x0, x1 = x1 }
+    -- An ability gate: the jump from the right edge of tile column fromTx
+    -- (standing on row fromTop) to the left edge of column toTx (landing on
+    -- row toTop) must need the ability. The level check proves it.
+    function b.gate(fromTx, fromTop, toTx, toTop)
+        L.gates[#L.gates + 1] = { fromTx = fromTx, fromTop = fromTop, toTx = toTx, toTop = toTop }
     end
     if opts.extend then
         opts.extend(b, L)

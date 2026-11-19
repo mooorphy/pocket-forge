@@ -1,7 +1,7 @@
 -- How far a creature gets across a gap. Simulated with the real physics
 -- (src/game/platformer/physics.lua) in free space, so it can never drift
 -- from how the game plays: full run speed at takeoff, jump held, the
--- ability used the best way (dash at the apex, glide held all the way).
+-- dash used the best way (at the apex).
 local config = require("src.config")
 local Physics = require("src.game.platformer.physics")
 
@@ -11,13 +11,13 @@ local DT = 1 / config.FPS
 local MAX_FRAMES = config.FPS * 10
 
 -- dh: landing height above the takeoff in px (negative = lower).
--- useAbility: use the creature's dash or glide.
+-- useAbility: use the creature's dash.
 -- Returns the horizontal distance in px, or 0 when the height is out of
 -- reach.
 function Reach.gap(P, dh, useAbility)
     local b = Physics.newBody(0, 0, 0, 0)
     b.onGround, b.wasGround, b.vx = true, true, P.run
-    local ctl = { x = 1, jumpHeld = true, abilityHeld = useAbility and P.glide ~= nil }
+    local ctl = { x = 1, jumpHeld = true }
     local minY, apex, dashed = 0, false, false
     for frame = 1, MAX_FRAMES do
         ctl.jump = frame == 1

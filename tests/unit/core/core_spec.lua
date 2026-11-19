@@ -3,6 +3,7 @@ local InputState = require("src.core.input_state")
 local Buttons = require("src.core.buttons")
 local Palette = require("src.core.palette")
 local rng = require("src.core.rng")
+local dither = require("src.core.dither")
 
 describe("timestep", function()
     it("runs whole steps and keeps the remainder", function()
@@ -66,6 +67,27 @@ describe("rng", function()
         assert.are.equal(0.06195825757458806, r())
         assert.are.equal(0.97690763277933, r())
         assert.are.equal(0.2604658124037087, rng.mulberry32(99)())
+    end)
+end)
+
+describe("dither", function()
+    it("lights none at 0, all at 1 and half of a 4x4 block at 0.5", function()
+        local lit = { [0] = 0, [0.5] = 0, [1] = 0 }
+        for v in pairs(lit) do
+            for y = 0, 3 do
+                for x = 0, 3 do
+                    lit[v] = lit[v] + (dither.on(x, y, v) and 1 or 0)
+                end
+            end
+        end
+        assert.are.same({ [0] = 0, [0.5] = 8, [1] = 16 }, lit)
+    end)
+
+    it("hashes positions into [0, 1), the same every time", function()
+        local h = dither.hash(12, 34)
+        assert.is_true(h >= 0 and h < 1)
+        assert.are.equal(h, dither.hash(12, 34))
+        assert.are_not.equal(h, dither.hash(13, 34))
     end)
 end)
 

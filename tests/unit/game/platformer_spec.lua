@@ -32,7 +32,10 @@ local function with(extra)
 end
 
 local DASH = with({ dash = { speed = 210, time = 0.17, cooldown = 0.35 } })
-local GLIDE = with({ glide = { fall = 40, brake = 1600 } })
+local CROUCH = with({
+    dash = { speed = 210, time = 0.17, cooldown = 0.35 },
+    crouch = { h = 4, speed = 30 },
+})
 
 local function build(W, H, fn)
     return LB.build({ id = "inline", W = W, H = H, build = fn }, {
@@ -58,7 +61,6 @@ describe("level builder", function()
         b.goal(8, 4)
         b.checkpoint(2, 4)
         b.entity("thing", 3, 4, 5, 6, { alive = true })
-        b.optional(4, 5)
     end)
 
     it("paints ground, pits, platforms and hazards", function()
@@ -80,7 +82,6 @@ describe("level builder", function()
         assert.are.equal(32, L.checkpoints[1].y + L.checkpoints[1].h)
         assert.are.same({ x = 16, y = 32 }, L.checkpoints[1].spawn)
         assert.is_true(L.entities[1].alive)
-        assert.are.same({ x0 = 4, x1 = 5 }, L.optional[1])
     end)
 end)
 
@@ -148,19 +149,38 @@ describe("physics", function()
         assert.is_true(b.dashT <= 0)
     end)
 
-    it("caps the fall speed while gliding", function()
-        local b = Physics.newBody(0, 0, 9, 12)
-        b.vy = 200
-        steps(b, GLIDE, nil, 30, { x = 0, abilityHeld = true })
-        assert.are.equal(40, b.vy)
-        assert.is_true(b.gliding)
+    it("ducks with the feet in place, crawls slowly, and neither jumps nor dashes", function()
+        local b = standing(16)
+        Physics.step(b, CROUCH, { x = 0, down = true }, floorLevel, DT)
+        assert.is_true(b.crouching)
+        assert.are.same({ 4, 60 }, { b.h, b.y })
+        steps(b, CROUCH, floorLevel, 60, { x = 1, down = true, jump = true, ability = true })
+        assert.are.same({ 4, 60, 30 }, { b.h, b.y, b.vx })
+        assert.are.equal(0, b.dashT)
+        Physics.step(b, CROUCH, { x = 0 }, floorLevel, DT)
+        assert.is_false(b.crouching)
+        assert.are.same({ 7, 57 }, { b.h, b.y })
+    end)
+
+    it("stays down under a ceiling too low to stand", function()
+        local low = build(10, 10, function(b)
+            b.ground(0, 9, 8)
+            b.block(3, 5, 6, 6) -- ceiling with 8 px of room: too low for 12
+        end)
+        local b = Physics.newBody(20, 64 - 12, 7, 12)
+        b.onGround, b.wasGround = true, true
+        Physics.step(b, CROUCH, { x = 1, down = true }, low, DT)
+        steps(b, CROUCH, low, 40, { x = 1, down = true })
+        assert.is_true(b.x > 24 and b.x < 41, "under the ceiling at x " .. b.x)
+        steps(b, CROUCH, low, 5, { x = 0 })
+        assert.is_true(b.crouching)
+        assert.is_false(Physics.fits(b, low, 12))
     end)
 end)
 
 describe("reach", function()
     it("gets farther with the ability and less far uphill", function()
         assert.is_true(Reach.gap(DASH, 0, true) > Reach.gap(DASH, 0, false) + 25)
-        assert.is_true(Reach.gap(GLIDE, 0, true) > Reach.gap(GLIDE, 0, false) + 25)
         assert.is_true(Reach.gap(P, 24, false) < Reach.gap(P, 0, false))
         assert.is_true(Reach.gap(P, -24, false) > Reach.gap(P, 0, false))
     end)
@@ -173,7 +193,7 @@ end)
 describe("level check", function()
     local creatures = {
         { id = "small", w = 7, h = 7, phys = DASH },
-        { id = "big", w = 9, h = 12, phys = GLIDE },
+        { id = "big", w = 9, h = 12, phys = P },
     }
 
     local function reasons(L)
@@ -214,22 +234,51 @@ describe("level check", function()
         assert.matches("big reaches", r, 1, true)
     end)
 
-    it("lets an optional gap pass when one creature clears it", function()
-        local function level(optional)
-            return build(40, 10, function(b)
-                b.ground(0, 9, 8)
-                b.ground(22, 39, 8) -- 12 tiles: too wide for a plain jump
-                b.start(1, 8)
-                b.checkpoint(24, 8)
-                b.goal(34, 8)
-                if optional then
-                    b.optional(10, 21)
-                end
+    it("proves an ability gate needs the ability", function()
+        -- gateTop: the row the gate claims to land on (default the ledge's).
+        local function gated(toTx, toTop, gateTop)
+            return build(40, 12, function(b)
+                b.ground(0, 39, 10)
+                b.block(4, 6, 7, 9) -- stump, top row 7
+                b.block(toTx, toTx + 3, toTop, toTop) -- ledge
+                b.start(1, 10)
+                b.checkpoint(30, 10)
+                b.goal(34, 10)
+                b.gate(6, 7, toTx, gateTop or toTop)
             end)
         end
-        local onlyBig = { creatures[2], { id = "plain", w = 7, h = 7, phys = P } }
-        assert.are.equal(1, #LevelCheck.check(level(false), onlyBig))
-        assert.are.equal(0, #LevelCheck.check(level(true), onlyBig))
+        local dashOnly = { creatures[1] }
+        -- 3 up and 10 across: only with the dash.
+        assert.are.equal(0, #LevelCheck.check(gated(17, 4), dashOnly))
+        -- 3 up and 5 across: a plain jump makes it.
+        assert.matches(
+            "without its ability",
+            LevelCheck.check(gated(12, 4), dashOnly)[1].reason,
+            1,
+            true
+        )
+        -- 3 up and 15 across: not even with the dash.
+        assert.matches(
+            "with its ability",
+            LevelCheck.check(gated(22, 4), dashOnly)[1].reason,
+            1,
+            true
+        )
+        -- An end in the air.
+        assert.matches("floor", LevelCheck.check(gated(17, 4, 3), dashOnly)[1].reason, 1, true)
+    end)
+
+    it("names only the creatures that fall short of a gap", function()
+        local L = build(40, 10, function(b)
+            b.ground(0, 9, 8)
+            b.ground(20, 39, 8) -- 10 tiles: the dash makes it, a plain jump not
+            b.start(1, 8)
+            b.checkpoint(24, 8)
+            b.goal(34, 8)
+        end)
+        local r = reasons(L)
+        assert.matches("big reaches", r, 1, true)
+        assert.is_nil(r:find("small reaches", 1, true))
     end)
 end)
 

@@ -1,13 +1,12 @@
--- From the last lantern through the tunnel to the great lantern.
+-- From the last lantern, crawling under the low shade, to the great
+-- lantern.
 local dsl = require("src.core.sim_dsl")
 local bots = require("tests.sim.lib.bots")
 
 return dsl.scenario({
-    opts = { creature = "fox", checkpoint = 3 },
-    frames = 400,
-    input = function(t)
-        t.hold("right", 0, 399)
-    end,
+    opts = { level = "test", checkpoint = 4 },
+    frames = 600,
+    bot = bots.crawlUnder(12),
     check = bots.noHits,
     expect = function(s)
         return s.status == "won", "status " .. s.status

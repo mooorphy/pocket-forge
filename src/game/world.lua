@@ -4,8 +4,8 @@
 --
 -- Each step fills self.events[1..self.eventCount] with { type, x, y } for
 -- sound and effects; the tables are reused between steps. Types: jump,
--- dash, glide, land, mote, checkpoint, stomp, defeat (dash hit), hurt,
--- fall, respawn, goal, lost.
+-- dash, land, mote, checkpoint, stomp, defeat (dash hit), hurt, fall,
+-- respawn, goal, lost.
 local engineConfig = require("src.config")
 local config = require("src.game.config")
 local levels = require("src.game.levels")
@@ -23,7 +23,8 @@ local function overlap(a, b)
 end
 
 -- opts.checkpoint: start at that checkpoint (1-based); earlier ones count
--- as reached.
+-- as reached. opts.at: start on the topmost floor of that tile column
+-- (development: scenes and `make run`); it does not move the respawn point.
 function World.new(levelId, creatureId, opts)
     local creature = config.creatures[creatureId]
         or error(("unknown creature %q"):format(tostring(creatureId)))
@@ -68,6 +69,18 @@ function World.new(levelId, creatureId, opts)
         self:emit(name, p.x + p.w / 2, p.y + p.h)
     end
     self:placePlayer()
+    local at = opts and opts.at
+    if at then
+        local ty = 0
+        while ty < L.H and not LB.isFloor(LB.tileAt(L, at, ty)) do
+            ty = ty + 1
+        end
+        if ty >= L.H then
+            error(("level %s has no floor in column %d"):format(levelId, at))
+        end
+        self.player.x, self.player.y = at * L.T, ty * L.T - creature.h
+        self:snapCamera()
+    end
     return self
 end
 
@@ -250,7 +263,7 @@ function World:step(input, dt)
     self.ctl = ctl
     ctl.x = (input:down("right") and 1 or 0) - (input:down("left") and 1 or 0)
     ctl.jump, ctl.jumpHeld = input:pressed("jump"), input:down("jump")
-    ctl.ability, ctl.abilityHeld = input:pressed("ability"), input:down("ability")
+    ctl.ability, ctl.down = input:pressed("ability"), input:down("down")
     Physics.step(self.player, self.creature.phys, ctl, self.level, dt, self.onPhysics)
 
     local p = self.player
@@ -292,6 +305,8 @@ function World:snapshot()
         creature = self.creatureId,
         x = floor(p.x),
         y = floor(p.y),
+        h = p.h,
+        crouch = p.crouching,
         hearts = self.hearts,
         motes = self.motes,
         moteTotal = self.moteTotal,

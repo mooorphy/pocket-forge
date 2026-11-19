@@ -10,4 +10,7 @@ files["tools/**/*.lua"] = { std = "luajit" }
 files["src/game/check.lua"] = { std = "luajit" }
 files["src/game/platformer/**/*.lua"] = { std = "luajit" }
 files["src/game/levels/**/*.lua"] = { std = "luajit" }
+files["src/game/art/**/*.lua"] = { std = "luajit" }
+files["src/game/anim.lua"] = { std = "luajit" }
+files["src/game/fx.lua"] = { std = "luajit" }
 files["tests/unit/**/*.lua"] = { std = "luajit+busted" }

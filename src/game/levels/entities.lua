@@ -36,16 +36,24 @@ return function(b)
             alive = true,
         })
     end
-    -- Flying shade patrolling around tile (tx, ty).
-    function b.shade(tx, ty)
+    local function shade(tx, y)
         local c = config.shade
-        b.entity("shade", tx * T, ty * T, c.w, c.h, {
+        b.entity("shade", tx * T, y, c.w, c.h, {
             enemy = true,
             homeX = tx * T,
-            homeY = ty * T,
+            homeY = y,
             vx = -c.speed,
             phase = tx,
             alive = true,
         })
+    end
+    -- Flying shade patrolling around tile (tx, ty).
+    function b.shade(tx, ty)
+        shade(tx, ty * T)
+    end
+    -- Shade skimming over the floor on row `top`, low enough that only
+    -- ducking gets under it.
+    function b.lowShade(tx, top)
+        shade(tx, top * T - config.shade.skim)
     end
 end

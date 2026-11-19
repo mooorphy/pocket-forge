@@ -1,29 +1,16 @@
 -- Pixel helpers for procedural sprites: Bayer dither, a position hash, a
 -- writable ImageData that takes palette colours and the conversion of a
 -- src/core/sprite_kit.lua colour grid.
-local bit = require("bit")
+local dither = require("src.core.dither")
 
-local band = bit.band
 local floor = math.floor
 
 local pixel = {}
 
-local THRESHOLD = {}
-for i, v in ipairs({ 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 }) do
-    THRESHOLD[i] = (v + 0.5) / 16
-end
-
 -- True when coverage v (0..1) lights pixel x, y in a 4x4 Bayer pattern.
--- x, y must be integers.
-function pixel.dither(x, y, v)
-    return v > THRESHOLD[band(y, 3) * 4 + band(x, 3) + 1]
-end
-
+pixel.dither = dither.on
 -- Stable pseudo-random value in [0, 1) per position (visual variety only).
-function pixel.hash(x, y)
-    local s = math.sin(x * 127.1 + y * 311.7) * 43758.5453
-    return s - floor(s)
-end
+pixel.hash = dither.hash
 
 -- Halves round up.
 function pixel.round(v)

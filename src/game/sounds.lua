@@ -32,15 +32,6 @@ return {
         volume = 0.4,
         seed = 7,
     },
-    glide = {
-        wave = "triangle",
-        freq = 520,
-        slide = -0.6,
-        attack = 0.02,
-        sustain = 0.06,
-        decay = 0.12,
-        volume = 0.3,
-    },
     mote = {
         wave = "square",
         freq = 660,

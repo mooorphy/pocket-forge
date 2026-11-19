@@ -115,22 +115,32 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
 
 ## Game: Lumen (Milestone 2, in progress)
 
-A small platformer in a night forest (spec: `docs/milestones/m2.md`). Two
-creatures: the wisp-fox (small, fast, B = air dash that defeats enemies)
-and the moth-wyrm (bigger, slower, hold B while falling = glide). A jumps,
-the D-pad runs. Motes are the score, lanterns are checkpoints, the great
-lantern ends a level; thorns, pits, crawlers and flutter-shades cost hearts.
+A small platformer in a night forest (spec: `docs/milestones/m2.md`). One
+creature, the wisp-fox, a cute chibi monster: A jumps, the D-pad runs, B
+is an air dash that defeats enemies, Down ducks (Left/Right crawls). Motes
+are the score, lanterns are checkpoints, the great lantern ends a level;
+thorns, pits, crawlers and flutter-shades cost hearts.
 
-Phase B state: no title or menus yet, the game starts straight in the test
-level (`src/game/levels/test.lua`); A or Start restarts after the end.
-`make run OPTS="creature=wyrm checkpoint=2"` picks creature and checkpoint.
+Phase C state: no title or menus yet, the game starts straight in level 1
+(`src/game/levels/edge.lua`); A or Start restarts after the end.
+`make run OPTS="checkpoint=1"` starts at a checkpoint, `OPTS="at=147"` on
+the floor of a tile column, `OPTS="level=test"` in the development level
+(`levels/test.lua`, mechanics lab for most sims).
 
 - `src/game/platformer/`: genre modules without Lumen content (physics with
-  dash and glide, level builder, reach, level check, camera). Pure.
+  dash and crouch, level builder, reach, level check, camera). Pure.
 - `src/game/levels/`: level definitions, `entities.lua` (Lumen's builder
   helpers), `init.lua` (registry, build). Pure.
-- `src/game/world.lua`: Lumen's rules; `view.lua`: drawing (rectangles
-  until the art pass); `check.lua`: every level passes the level check for
-  both creatures; `config.lua`: creatures are data (physics per creature).
+- `src/game/art/`: generated art as colour grids (palette roles, tiles,
+  backdrop, glows, props and particles, creature and enemy poses via
+  `pose.lua`, `sheet` for the one atlas). Pure.
+- `src/game/world.lua`: Lumen's rules; `anim.lua`: the creature's frame
+  from physics and events, `fx.lua`: event particles with their own seeded
+  RNG, both updated in `step` (pure); `view.lua`: drawing
+  from the atlas (one static tile batch per level); `check.lua`: every
+  level passes the level check; `config.lua`: creatures are data (a list
+  with one entry), `config.anim` the animation timing.
 - Sims in `tests/sim/` use reactive bots (`tests/sim/lib/bots.lua`) that
-  read positions from the snapshot, so they survive physics tuning.
+  read positions from the snapshot, so they survive physics tuning;
+  `bots.route` runs a level along jump columns, duck ranges and stomps.
+  Level gaps and `b.gate` caches are proven by `make game-check`.

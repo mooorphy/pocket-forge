@@ -5,7 +5,7 @@ local config = require("src.game.config")
 local run = config.creatures.fox.phys.run
 
 return dsl.scenario({
-    opts = { creature = "fox" },
+    opts = { level = "test" },
     frames = 60,
     input = function(t)
         t.hold("right", 0, 59)

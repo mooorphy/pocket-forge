@@ -30,11 +30,11 @@ as the worked example.
 | 7 | Art | Procedural pixel art in Lua from a palette, one atlas, no image files. The grill offers 3-4 palette presets or a custom palette. PNG import is a possible later addition, not now. |
 | 8 | Language | Code, comments, docs in English. In-game text in one language per game, asked by the grill, default English. All in-game text in the game's `strings.lua`. The font must cover the chosen language (Silkscreen covers Latin-1). |
 | 9 | Core API | A small **game contract** every game implements: `new(seed, opts)`, `step(actions)`, `snapshot()` (for sim asserts), shot scenes, a bench sweep hook. Sim DSL, replay codec, shot mode and bench talk only to this contract, never to game internals. |
-| 10 | Demo scope | Lean: 2 creatures with one distinct ability each, 3 levels, the third ends in a 2-phase boss. Light motes as collectible and score. Save, title, select, pause, win, game over, credits. |
+| 10 | Demo scope | Lean: one creature with a dash and a crouch, 3 levels 2 to 3 screens high with optional hard routes (moving platforms, crumbling branches, falling hazards), the third ends in a 2-phase boss. Light motes as collectible and score. Lighting and ambient particles. Save, title, pause, win, game over, credits. (Changed 2026-11-19 in M2 phase C: was 2 creatures with one ability each, a select screen and one-screen-high levels.) |
 | 11 | Device extras | Always in: sleep/wake handling, gamepad + gptokeyb input merge, PortMaster port, SSH/SD deploy, device logs, device bench, muOS catalogue art. Optional **gift mode** (off by default, the grill asks "is this a gift handheld?"): kiosk settings, boot logo and shutdown screen rendered from the game's palette, card image backup/restore, standby artwork. |
 | 12 | Relation to the predecessor | One-time extraction, fresh git history. The predecessor stays private and untouched. Later device lessons are ported by hand when useful. |
-| 13 | Demo theme | Night forest whose lights went out. **Wisp-fox**: small, fast, ability = short dash through gaps and enemies. **Moth-wyrm**: bigger, slower, ability = glide over wide pits. Boss: a shadow beast that swallows light; phase 2 darkens the arena and the motes light the way. |
-| 14 | Demo palette | Ink black and deep violet/teal for forest and sky, warm gold/amber for every light source and the motes, one cool accent for the creatures. Ships as one of the palette presets. |
+| 13 | Demo theme | Night forest whose lights went out. **Wisp-fox**, a cute chibi monster: small, fast, ability = short dash through gaps and enemies, ducks and crawls under low threats. Boss: a shadow beast that swallows light; phase 2 darkens the arena and the motes light the way. (Changed 2026-11-19: the moth-wyrm with its glide was dropped.) |
+| 14 | Demo palette | Ink black and deep violet/teal for forest and sky, warm gold/amber for every light source and the motes, one cool accent for the creature. Ships as one of the palette presets. |
 | 15 | Hosting, license | Public GitHub repo under the developer's account, marked as template repository. MIT for code; Silkscreen stays SIL OFL 1.1 with its license file. |
 | 16 | Setup | `/setup` skill plus `make doctor`. Doctor checks every prerequisite; `/setup` installs Homebrew packages, downloads LÖVE 11.5 to `/Applications/love.app` and clears the quarantine flag, builds `.rocks`, then walks the device part (muOS version, PortMaster, enable SSH, find IP, macOS Local Network permission, first test deploy). Re-runnable. `/new-game` refuses to start until doctor is green. |
 | 17 | Demo fate | Layout: `src/core` and `src/engine` (generic), `src/game` (content). `/new-game` moves the demo to `examples/lumen/` as read-only reference (excluded from packaging, lint and check), then builds `src/game` fresh. Friends can remove `examples/` with one command. |
@@ -53,8 +53,8 @@ as the worked example.
    it, keep the hooks, Makefile, lint, tests, `make check`. A trivial stub
    game proves the contract.
 2. **M2 Lumen.** Platformer engine as the demo's gameplay modules (from the
-   predecessor's world and level builder, stripped of its content), 2
-   creatures, 3 levels, 2-phase boss, palette, screens, sounds, music, sims,
+   predecessor's world and level builder, stripped of its content), one
+   creature, 3 levels, 2-phase boss, palette, screens, sounds, music, sims,
    replays.
 3. **M3 Device.** Port files, launcher, gptokeyb mapping, deploy SSH/SD,
    device logs, device bench, catalogue art, sleep/wake, input merge,

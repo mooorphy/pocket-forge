@@ -3,7 +3,7 @@
 local dsl = require("src.core.sim_dsl")
 
 return dsl.scenario({
-    opts = { creature = "fox", checkpoint = 1 },
+    opts = { level = "test", checkpoint = 1 },
     frames = 900,
     input = function(t)
         t.hold("right", 0, 899)

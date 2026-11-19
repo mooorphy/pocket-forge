@@ -3,10 +3,9 @@ local dsl = require("src.core.sim_dsl")
 local bots = require("tests.sim.lib.bots")
 
 return dsl.scenario({
-    opts = { creature = "fox", checkpoint = 1 },
+    opts = { level = "test", checkpoint = 1 },
     frames = 300,
     bot = bots.cross({
-        creature = "fox",
         edgeTx = 35,
         stop = function(s)
             return s.hearts < 3

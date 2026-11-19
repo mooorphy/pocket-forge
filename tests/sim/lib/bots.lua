@@ -4,22 +4,19 @@
 local config = require("src.game.config")
 
 local T = config.T
+local W = config.creatures[config.defaultCreature].w
 
 local bots = {}
-
-function bots.width(creature)
-    return config.creatures[creature].w
-end
 
 local function centre(o, w)
     return o.x + (w or o.w) / 2
 end
 
 -- The nearest living enemy in direction dir (1 right, -1 left).
-local function nearest(s, w, dir)
+local function nearest(s, dir)
     local best, bestD
     for _, e in ipairs(s.enemies) do
-        local d = (centre(e) - centre(s, w)) * dir
+        local d = (centre(e) - centre(s, W)) * dir
         if d > -e.w and (not bestD or d < bestD) then
             best, bestD = e, d
         end
@@ -28,12 +25,11 @@ local function nearest(s, w, dir)
 end
 
 -- Runs right and jumps off the ledge that ends at tile column edgeTx.
--- opts: creature, edgeTx, ability (nil, "dash" at the apex, "glide" held),
--- stop(snapshot) -> true releases everything from then on. Human timing:
--- early (jump this many px before the ideal spot), abilityAt (frames after
--- the jump for the dash press or the start of gliding).
+-- opts: edgeTx, dash (true: air dash at the apex), stop(snapshot) -> true
+-- releases everything from then on. Human timing: early (jump this many px
+-- before the ideal spot), dashAt (frames after the jump for the dash).
 function bots.cross(opts)
-    local jumpAt = opts.edgeTx * T - bots.width(opts.creature) - 2 - (opts.early or 0)
+    local jumpAt = opts.edgeTx * T - W - 2 - (opts.early or 0)
     local jumpFrame, prevY, dashed, stopped
     return function(s, frame, t)
         stopped = stopped or (opts.stop and opts.stop(s))
@@ -48,14 +44,12 @@ function bots.cross(opts)
             t.down("jump")
             local since = frame - jumpFrame
             local due
-            if opts.abilityAt then
-                due = since >= opts.abilityAt
+            if opts.dashAt then
+                due = since >= opts.dashAt
             else
                 due = since > 2 and s.y >= prevY
             end
-            if opts.ability == "glide" and (not opts.abilityAt or due) then
-                t.down("ability")
-            elseif opts.ability == "dash" and not dashed and due then
+            if opts.dash and not dashed and due then
                 t.down("ability")
                 dashed = true
             end
@@ -65,10 +59,10 @@ function bots.cross(opts)
 end
 
 -- The living enemy closest to the body in either direction.
-local function closest(s, w)
+local function closest(s)
     local best, bestD
     for _, e in ipairs(s.enemies) do
-        local d = math.abs(centre(e) - centre(s, w))
+        local d = math.abs(centre(e) - centre(s, W))
         if not bestD or d < bestD then
             best, bestD = e, d
         end
@@ -77,15 +71,15 @@ local function closest(s, w)
 end
 
 -- Bodies overlap vertically by more than a sliver.
-local function level(s, h, e)
-    return s.y + h > e.y + 2 and s.y < e.y + e.h - 2
+local function level(s, e)
+    return s.y + s.h > e.y + 2 and s.y < e.y + e.h - 2
 end
 
 -- Runs in direction dir; when the nearest enemy is `trigger` px away it
 -- jumps and steers over that enemy's centre to land on it. Stops after the
 -- first defeat.
-function bots.stomp(creature, dir, trigger)
-    local w, jumped = bots.width(creature), false
+function bots.stomp(dir, trigger)
+    local jumped = false
     local run = dir > 0 and "right" or "left"
     return function(s, _, t)
         if s.defeated > 0 then
@@ -93,7 +87,7 @@ function bots.stomp(creature, dir, trigger)
         end
         if not jumped then
             t.down(run)
-            local e, d = nearest(s, w, dir)
+            local e, d = nearest(s, dir)
             if e and d < trigger then
                 t.down("jump")
                 jumped = true
@@ -101,9 +95,9 @@ function bots.stomp(creature, dir, trigger)
             return
         end
         t.down("jump")
-        local e = closest(s, w)
+        local e = closest(s)
         if e then
-            local dx = centre(e) - centre(s, w)
+            local dx = centre(e) - centre(s, W)
             if dx > 1 then
                 t.down("right")
             elseif dx < -1 then
@@ -115,8 +109,7 @@ end
 
 -- Runs in direction dir, jumps when the nearest enemy is `trigger` px away
 -- and dashes once the body is level with it. Stops after the first defeat.
-function bots.dashThrough(creature, dir, trigger)
-    local c = config.creatures[creature]
+function bots.dashThrough(dir, trigger)
     local run = dir > 0 and "right" or "left"
     local jumped, dashed = false, false
     return function(s, _, t)
@@ -124,7 +117,7 @@ function bots.dashThrough(creature, dir, trigger)
             return
         end
         t.down(run)
-        local e, d = nearest(s, c.w, dir)
+        local e, d = nearest(s, dir)
         if not jumped then
             if e and d < trigger then
                 t.down("jump")
@@ -133,10 +126,102 @@ function bots.dashThrough(creature, dir, trigger)
             return
         end
         t.down("jump")
-        if not dashed and e and level(s, c.h, e) then
+        if not dashed and e and level(s, e) then
             t.down("ability")
             dashed = true
         end
+    end
+end
+
+-- Runs right; while an enemy is closer than `margin` px (ahead or still
+-- above), it ducks and crawls on underneath.
+function bots.crawlUnder(margin)
+    return function(s, _, t)
+        t.down("right")
+        for _, e in ipairs(s.enemies) do
+            if e.x + e.w + margin > s.x and e.x < s.x + W + margin then
+                t.down("down")
+                return
+            end
+        end
+    end
+end
+
+-- Runs right through a level along a route, reacting to the snapshot:
+--   jumps  list of { tx, dash = bool, early = px }: jump when the body is
+--          about to leave tile column tx - 1 (the ledge or wall edge at tx);
+--          hold the jump fully, dash at the apex when asked
+--   duck   list of { tx0, tx1 }: hold down (crawl) while the body's centre
+--          is inside those columns
+--   hop    px: a crawler on the same floor this close ahead gets jumped
+--          on, steering onto its centre (stomp)
+--   stop(snapshot) -> true releases everything
+function bots.route(opts)
+    local nextJump, jumpFrame, jump, prevY, dashed, stopped, target =
+        1, nil, nil, 0, false, false, nil
+    local defeated
+    return function(s, frame, t)
+        stopped = stopped or (opts.stop and opts.stop(s))
+        if stopped then
+            return
+        end
+        local cx = centre(s, W)
+        local steer = 1
+        if target then
+            -- Stomping: steer onto the crawler until it is gone or we land.
+            local alive = false
+            for _, e in ipairs(s.enemies) do
+                if e.x == target.x or math.abs(e.x - target.x) < 3 then
+                    target, alive = e, true
+                end
+            end
+            if not alive or s.defeated > defeated or frame - jumpFrame > 50 then
+                target = nil
+            else
+                local dx = centre(target) - cx
+                steer = dx > 1 and 1 or (dx < -1 and -1 or 0)
+                t.down("jump")
+            end
+        end
+        if not target and not jumpFrame and opts.hop then
+            for _, e in ipairs(s.enemies) do
+                local d = centre(e) - cx
+                local sameFloor = math.abs(e.y + e.h - (s.y + s.h)) <= 1
+                if e.kind == "crawler" and sameFloor and d > 0 and d < opts.hop then
+                    target, jumpFrame, defeated = e, frame, s.defeated
+                    t.down("jump")
+                end
+            end
+        end
+        local j = opts.jumps and opts.jumps[nextJump]
+        if not target and j and not jumpFrame and s.x >= j[1] * T - W - 2 - (j.early or 0) then
+            jump, jumpFrame, dashed, nextJump = j, frame, false, nextJump + 1
+        end
+        if jump and jumpFrame then
+            local since = frame - jumpFrame
+            if since < 30 then
+                t.down("jump")
+                if jump.dash and not dashed and since > 2 and s.y >= prevY then
+                    t.down("ability")
+                    dashed = true
+                end
+            else
+                jump, jumpFrame = nil, nil
+            end
+        elseif not target then
+            jumpFrame = nil
+        end
+        for _, r in ipairs(opts.duck or {}) do
+            if cx >= r[1] * T and cx < (r[2] + 1) * T then
+                t.down("down")
+            end
+        end
+        if steer > 0 then
+            t.down("right")
+        elseif steer < 0 then
+            t.down("left")
+        end
+        prevY = s.y
     end
 end
 

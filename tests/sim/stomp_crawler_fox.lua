@@ -3,9 +3,9 @@ local dsl = require("src.core.sim_dsl")
 local bots = require("tests.sim.lib.bots")
 
 return dsl.scenario({
-    opts = { creature = "fox", checkpoint = 2 },
+    opts = { level = "test", checkpoint = 2 },
     frames = 400,
-    bot = bots.stomp("fox", 1, 40),
+    bot = bots.stomp(1, 40),
     check = bots.noHits,
     expect = function(s)
         return s.defeated == 1, ("defeated %d"):format(s.defeated)

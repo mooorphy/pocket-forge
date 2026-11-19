@@ -6,12 +6,11 @@ local bots = require("tests.sim.lib.bots")
 local FAR_SIDE = 45 * 8
 
 return dsl.scenario({
-    opts = { creature = "fox", checkpoint = 1 },
+    opts = { level = "test", checkpoint = 1 },
     frames = 240,
     bot = bots.cross({
-        creature = "fox",
         edgeTx = 35,
-        ability = "dash",
+        dash = true,
         stop = function(s)
             return s.x >= FAR_SIDE + 4
         end,

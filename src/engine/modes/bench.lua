@@ -2,7 +2,8 @@
 -- instance once and draws it; the case's drive(inst, frame) forces the
 -- sweep (camera, positions). After config.bench.warmup frames it records
 -- frame times and draw calls, writes out/bench-<case>.json per case and
--- exits 1 when any case is over config.budget.
+-- exits 1 when any case is over config.budget. It also reports how long
+-- Game.load took (generated art and sounds), without a budget.
 local config = require("src.config")
 local InputState = require("src.core.input_state")
 local Game = require("src.game")
@@ -13,6 +14,7 @@ local screen = require("src.engine.render.screen")
 local bench = {}
 
 local queue, case, inst, idle, frame, frameTimes, maxDraws
+local loadMs = 0
 local failed = 0
 
 local function percentile(sorted, p)
@@ -41,7 +43,7 @@ local function report()
     local json = (
         '{"case":"%s","frames":%d,"frameMsAvg":%.3f,"frameMsP95":%.3f,"frameMsMax":%.3f,'
         .. '"drawCallsMax":%d,"budget":{"frameMsAvg":%.3f,"frameMsP95":%.3f,"drawCallsMax":%d},'
-        .. '"pass":%s}\n'
+        .. '"loadMs":%.1f,"pass":%s}\n'
     ):format(
         case.name,
         #sorted,
@@ -52,6 +54,7 @@ local function report()
         b.frameMsAvg,
         b.frameMsP95,
         b.drawCallsMax,
+        loadMs,
         tostring(#over == 0)
     )
     local path = ("out/bench-%s.json"):format(case.name)
@@ -87,7 +90,10 @@ end
 function bench.load(opts)
     screen.init()
     if Game.load then
+        local t0 = love.timer.getTime()
         Game.load()
+        loadMs = (love.timer.getTime() - t0) * 1000
+        print(("bench: Game.load %.1f ms"):format(loadMs))
     end
     input.init(Game.actions)
     idle = InputState.new(input.names())

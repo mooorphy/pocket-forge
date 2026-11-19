@@ -31,8 +31,9 @@ local function phys(overrides)
     return p
 end
 
--- Creatures differ only in data. An ability is a `dash` or `glide` table in
--- the physics (src/game/platformer/physics.lua reads them).
+-- Creatures are data; Lumen has one, the wisp-fox. Moves are tables in the
+-- physics (src/game/platformer/physics.lua reads them). The list form keeps
+-- the level check and the world general.
 config.creatures = {
     fox = {
         w = 7, -- fits one-tile tunnels
@@ -40,18 +41,11 @@ config.creatures = {
         phys = phys({
             run = 96,
             dash = { speed = 240, time = 0.18, cooldown = 0.35 }, -- one per air time
-        }),
-    },
-    wyrm = {
-        w = 9,
-        h = 12,
-        phys = phys({
-            run = 68,
-            glide = { fall = 40, brake = 1600 }, -- max fall while gliding; braking down to it
+            crouch = { h = 4, speed = 32 }, -- low shades pass over; crawl speed
         }),
     },
 }
-config.creatureOrder = { "fox", "wyrm" }
+config.creatureOrder = { "fox" }
 
 config.hearts = 3
 
@@ -82,6 +76,9 @@ config.shade = {
     range = 24, -- px each side of its home
     bob = 2, -- px up and down
     bobSpeed = 3, -- rad/s
+    -- A low shade's home is this many px above the floor: it hits a
+    -- standing fox (7 px) but passes over a ducking one (4 px).
+    skim = 14,
 }
 
 config.camera = {
@@ -89,13 +86,42 @@ config.camera = {
     aheadSpeed = 60, -- px/s the look-ahead shifts after a turn
 }
 
+-- Creature animation (visual only; src/game/anim.lua). Times in frames
+-- at 60 Hz unless noted.
+config.anim = {
+    breath = 24, -- idle: frames per breathing pose
+    blinkEvery = 170, -- idle: a blink starts every this many frames
+    blinkLength = 7,
+    runStride = 6, -- px run per run frame, so the feet match the speed
+    runMinSpeed = 12, -- px/s; slower counts as standing
+    apexSpeed = 70, -- px/s; |vy| below this in the air shows the apex frame
+    land = 6, -- frames of the landing squash
+    hurt = 20, -- frames of the wince after a hit
+    squat = 4, -- frames of the half-squat when ducking starts
+    ceilingProbe = 6, -- px above the hitbox that must be free, or the fox crawls
+    crawlerStep = 8, -- frames per crawler walk frame
+    shadeFlap = 6, -- frames per flutter-shade wing frame
+    ghosts = { 3, 6 }, -- dash afterimages: positions this many frames ago
+    ghostAlpha = { 0.45, 0.2 },
+}
+
+-- Event particles (visual only; src/game/fx.lua). Speeds in px/s, life in
+-- s; gravity pulls down (negative floats up).
+config.fx = {
+    max = 48, -- preallocated particles
+    seed = 7, -- the effects' own RNG, never the game's
+    spark = { count = 6, speed = 45, life = 0.35, gravity = 0 }, -- mote taken
+    puff = { count = 8, speed = 32, life = 0.45, gravity = -25 }, -- enemy defeated
+    dust = { count = 3, speed = 22, life = 0.25, gravity = 0 }, -- landing
+}
+
 -- Levels must be clearable with this factor of slack over perfect play
 -- (perfect takeoff at the very edge, ideal ability timing).
 config.levelCheck = { margin = 1.2 }
 
--- Phase B only (until the title flow arrives): the level and creature a
--- plain `make run` starts in.
-config.defaultLevel = "test"
+-- Until the title flow arrives (phase E): the level and creature a plain
+-- `make run` starts in.
+config.defaultLevel = "edge"
 config.defaultCreature = "fox"
 
 return config

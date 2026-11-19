@@ -1,12 +1,15 @@
 -- Lumen: implements the game contract (docs/contract.md) on top of the pure
 -- world in world.lua and the drawing in view.lua. Phase B: starts straight
--- in a level; the title, select and the run arrive in phase E.
+-- in a level; the title and the run arrive in phase E.
 --
--- opts: level (default config.defaultLevel), creature ("fox" or "wyrm"),
--- checkpoint (start at that checkpoint, 1-based).
+-- opts: level (default config.defaultLevel), checkpoint (start at that
+-- checkpoint, 1-based), at (start on the floor of that tile column; for
+-- scenes and `make run`), sheet (draw the sprite sheet instead).
 local engineConfig = require("src.config")
 local config = require("src.game.config")
 local World = require("src.game.world")
+local Anim = require("src.game.anim")
+local Fx = require("src.game.fx")
 local view = require("src.game.view")
 local sounds = require("src.game.sounds")
 local sfx = require("src.engine.audio.sfx")
@@ -35,17 +38,23 @@ local DT = 1 / engineConfig.FPS
 local function newWorld(opts, checkpoint)
     return World.new(
         opts.level or config.defaultLevel,
-        opts.creature or config.defaultCreature,
-        { checkpoint = checkpoint }
+        config.defaultCreature,
+        { checkpoint = checkpoint, at = opts.at }
     )
 end
 
 function Game.new(_, opts)
     opts = opts or {}
-    return setmetatable({ opts = opts, world = newWorld(opts, opts.checkpoint) }, Instance)
+    return setmetatable({
+        opts = opts,
+        world = newWorld(opts, opts.checkpoint),
+        anim = Anim.new(),
+        fx = Fx.new(),
+    }, Instance)
 end
 
 function Game.load()
+    view.load()
     sfx.load(sounds)
 end
 
@@ -53,11 +62,13 @@ function Instance:step(input)
     local w = self.world
     if w.status ~= "running" then
         if input:pressed("confirm") or input:pressed("pause") then
-            self.world = newWorld(self.opts)
+            self.world, self.anim, self.fx = newWorld(self.opts), Anim.new(), Fx.new()
         end
         return
     end
     w:step(input, DT)
+    self.anim:update(w, DT)
+    self.fx:update(w, DT)
     for i = 1, w.eventCount do
         sfx.play(w.events[i].type)
     end
@@ -68,24 +79,101 @@ function Instance:snapshot()
 end
 
 function Instance:draw()
-    view.draw(self.world)
+    if self.opts.sheet then
+        view.drawSheet()
+    else
+        view.draw(self.world, self.anim, self.fx)
+    end
 end
 
 function Instance:recordOpts()
     local w = self.world
-    return { level = w.levelId, creature = w.creatureId, checkpoint = w.checkpoint }
+    return { level = w.levelId, checkpoint = w.checkpoint }
 end
 
-local function cp(k, creature)
-    return { creature = creature or "fox", checkpoint = k }
+-- Test level at a checkpoint.
+local function cp(k)
+    return { level = "test", checkpoint = k }
+end
+
+-- Level 1 on the floor of a tile column.
+local function edge(at)
+    return { level = "edge", at = at }
+end
+
+-- Sweeps the camera across a whole level and back.
+local function sweep(name, level)
+    return {
+        name = name,
+        frames = 600,
+        opts = { level = level },
+        drive = function(inst, frame)
+            local w = inst.world
+            local maxX = w.levelW - engineConfig.VW
+            local x = (frame * 2) % (2 * maxX)
+            w.camera.lock = x <= maxX and x or 2 * maxX - x
+            w.camera.x = w.camera.lock
+        end,
+    }
 end
 
 Game.scenes = {
+    { name = "sheet", opts = { sheet = true }, frames = 1 },
+    { name = "edge_start", opts = { level = "edge" }, frames = 1 },
+    { name = "edge_canopy", opts = edge(70), frames = 1 },
+    { name = "edge_crawler", opts = edge(79), frames = 1 },
+    { name = "edge_lantern", opts = { level = "edge", checkpoint = 1 }, frames = 1 },
+    {
+        name = "edge_dash",
+        opts = edge(101),
+        frames = 33,
+        input = function(t)
+            t.hold("right", 0, 32)
+            t.hold("jump", 12, 32)
+            t.press("ability", 26)
+        end,
+    },
+    { name = "edge_cache", opts = edge(133), frames = 1 },
+    {
+        name = "edge_duck",
+        opts = edge(147),
+        frames = 60,
+        input = function(t)
+            t.hold("down", 0, 59)
+        end,
+    },
+    { name = "edge_bridge", opts = edge(220), frames = 1 },
+    { name = "edge_goal", opts = edge(283), frames = 1 },
+    {
+        name = "edge_won",
+        opts = edge(284),
+        frames = 60,
+        input = function(t)
+            t.hold("right", 0, 59)
+        end,
+    },
     { name = "fox_start", opts = cp(0), frames = 1 },
-    { name = "wyrm_start", opts = cp(0, "wyrm"), frames = 1 },
     { name = "cp1_wide_pit", opts = cp(1), frames = 1 },
     { name = "cp2_crawler_thorns", opts = cp(2), frames = 1 },
     { name = "cp3_shade_tunnel", opts = cp(3), frames = 1 },
+    { name = "cp4_low_shade", opts = cp(4), frames = 1 },
+    {
+        name = "fox_duck",
+        opts = { level = "test", at = 98 },
+        frames = 40,
+        input = function(t)
+            t.hold("down", 0, 39)
+        end,
+    },
+    {
+        name = "fox_crawl",
+        opts = { level = "test", at = 92 },
+        frames = 24,
+        input = function(t)
+            t.hold("down", 0, 23)
+            t.hold("right", 6, 23)
+        end,
+    },
     {
         name = "fox_dash",
         opts = cp(1),
@@ -94,16 +182,6 @@ Game.scenes = {
             t.hold("right", 0, 91)
             t.hold("jump", 66, 91)
             t.press("ability", 87)
-        end,
-    },
-    {
-        name = "wyrm_glide",
-        opts = cp(1, "wyrm"),
-        frames = 140,
-        input = function(t)
-            t.hold("right", 0, 139)
-            t.hold("jump", 93, 139)
-            t.hold("ability", 93, 139)
         end,
     },
     {
@@ -116,10 +194,10 @@ Game.scenes = {
     },
     {
         name = "won",
-        opts = cp(3),
-        frames = 260,
+        opts = { level = "test", at = 124 },
+        frames = 60,
         input = function(t)
-            t.hold("right", 0, 259)
+            t.hold("right", 0, 59)
         end,
     },
     {
@@ -132,20 +210,9 @@ Game.scenes = {
     },
 }
 
--- Sweeps the camera across the whole test level and back.
 Game.bench = {
-    {
-        name = "test_sweep",
-        frames = 600,
-        opts = cp(0),
-        drive = function(inst, frame)
-            local w = inst.world
-            local maxX = w.levelW - engineConfig.VW
-            local x = (frame * 2) % (2 * maxX)
-            w.camera.lock = x <= maxX and x or 2 * maxX - x
-            w.camera.x = w.camera.lock
-        end,
-    },
+    sweep("edge_sweep", "edge"),
+    sweep("test_sweep", "test"),
 }
 
 return Game

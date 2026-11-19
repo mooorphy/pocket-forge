@@ -3,7 +3,7 @@ local dsl = require("src.core.sim_dsl")
 local bots = require("tests.sim.lib.bots")
 
 return dsl.scenario({
-    opts = { creature = "fox", checkpoint = 3 },
+    opts = { level = "test", checkpoint = 3 },
     frames = 150,
     bot = bots.walkUntilHit(-1),
     expect = function(s)

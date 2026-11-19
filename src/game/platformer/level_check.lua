@@ -1,8 +1,10 @@
 -- Static level validation: one start, one goal, at least one checkpoint,
 -- every box in bounds and out of solid tiles, walkers on floor, and every
 -- gap on the main path clearable by every creature (src/game/platformer/
--- reach.lua) with a safety margin over perfect play. Gaps inside
--- `optional` ranges need only one creature.
+-- reach.lua) with a safety margin over perfect play. Ability gates
+-- (`b.gate`) must stand on floor at both ends, and every creature must
+-- make the jump with its ability (with the margin) but not without it,
+-- even with perfect play.
 -- Returns a list of { tx, ty, reason }.
 --
 -- Limits: a gap is a run of columns without any floor tile, measured
@@ -42,15 +44,6 @@ local function surface(L, x)
     return nil
 end
 
-local function isOptional(L, x0, x1)
-    for _, r in ipairs(L.optional) do
-        if x0 >= r.x0 and x1 <= r.x1 then
-            return true
-        end
-    end
-    return false
-end
-
 local function gapProblems(L, creatures, margin, out)
     local T = L.T
     local x = 1
@@ -76,21 +69,57 @@ local function gapProblems(L, creatures, margin, out)
                         )
                     end
                 end
-                local optional = isOptional(L, x0, x - 1)
-                if (#failed > 0 and not optional) or (optional and #failed == #creatures) then
+                if #failed > 0 then
                     out[#out + 1] = {
                         tx = x0,
                         ty = fromTop,
-                        reason = ("%sgap of %d tiles: %s"):format(
-                            optional and "optional " or "",
-                            x - x0,
-                            table.concat(failed, "; ")
-                        ),
+                        reason = ("gap of %d tiles: %s"):format(x - x0, table.concat(failed, "; ")),
                     }
                 end
             end
         else
             x = x + 1
+        end
+    end
+end
+
+local function gateProblems(L, creatures, margin, out)
+    local T = L.T
+    for _, g in ipairs(L.gates) do
+        local function problem(reason)
+            out[#out + 1] = { tx = g.fromTx, ty = g.fromTop, reason = "gate: " .. reason }
+        end
+        if
+            not LB.isFloor(LB.tileAt(L, g.fromTx, g.fromTop))
+            or not LB.isFloor(LB.tileAt(L, g.toTx, g.toTop))
+        then
+            problem("both ends must be floor tiles")
+        else
+            local dist = (g.toTx - g.fromTx - 1) * T
+            local dh = (g.fromTop - g.toTop) * T
+            for _, c in ipairs(creatures) do
+                local with, without = Reach.gap(c.phys, dh, true), Reach.gap(c.phys, dh, false)
+                local need = (dist - c.w) * margin
+                if with < need then
+                    problem(
+                        ("%s reaches %.1f px with its ability, needs %.1f with margin %.2f"):format(
+                            c.id,
+                            with,
+                            need,
+                            margin
+                        )
+                    )
+                end
+                if without >= dist - c.w then
+                    problem(
+                        ("%s makes it without its ability (%.1f px of %.1f)"):format(
+                            c.id,
+                            without,
+                            dist - c.w
+                        )
+                    )
+                end
+            end
         end
     end
 end
@@ -140,6 +169,7 @@ function LevelCheck.check(L, creatures, opts)
         end
     end
     gapProblems(L, creatures, margin, out)
+    gateProblems(L, creatures, margin, out)
     return out
 end
 

@@ -2,14 +2,16 @@
 -- returns quads and sizes by name. One atlas keeps draw calls low.
 local atlas = {}
 
-local MAX_W = 256
+local DEFAULT_MAX_W = 256
 
--- entries: array of { name = string, data = ImageData }
-function atlas.build(entries)
+-- entries: array of { name = string, data = ImageData }. maxW: row width
+-- before packing wraps (default 256); a wider entry gets a row of its own.
+function atlas.build(entries, maxW)
+    maxW = maxW or DEFAULT_MAX_W
     local places, x, y, rowH, width = {}, 0, 0, 0, 0
     for i, e in ipairs(entries) do
         local w, h = e.data:getDimensions()
-        if x > 0 and x + w > MAX_W then
+        if x > 0 and x + w > maxW then
             x, y, rowH = 0, y + rowH + 1, 0
         end
         places[i] = { x = x, y = y, w = w, h = h }

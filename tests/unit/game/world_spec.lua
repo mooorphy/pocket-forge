@@ -15,13 +15,21 @@ end
 
 describe("world", function()
     it("starts at a checkpoint with the earlier ones reached", function()
-        local w = World.new("test", "wyrm", { checkpoint = 2 })
+        local w = World.new("test", "fox", { checkpoint = 2 })
         local s = w:snapshot()
         assert.are.equal(2, s.checkpoint)
         assert.are.equal(48 * 8, s.x)
-        assert.are.equal(128 - config.creatures.wyrm.h, s.y)
+        assert.are.equal(128 - config.creatures.fox.h, s.y)
         assert.is_true(w.level.checkpoints[1].active)
         assert.is_false(w.level.checkpoints[3].active)
+    end)
+
+    it("starts on the topmost floor of a column with `at`", function()
+        local s = World.new("test", "fox", { at = 6 }):snapshot()
+        assert.are.same({ 48, 96 - config.creatures.fox.h }, { s.x, s.y })
+        assert.has_error(function()
+            World.new("test", "fox", { at = 16 })
+        end)
     end)
 
     it("counts motes once", function()
