@@ -112,6 +112,25 @@ function ui.menu(items, focused, cx, y, frame)
     end
 end
 
+-- A row of `max` pips from x, y (top left of the first), the first `n`
+-- filled in the accent colour, the rest hollow and dim; a level meter.
+-- Returns the row's width.
+function ui.pips(x, y, n, max)
+    local w, h, gap = 3, ui.CAP_HEIGHT, 2
+    for i = 1, max do
+        local px = x + (i - 1) * (w + gap)
+        if i <= n then
+            ui.fill(px, y, w, h, P.ui.accent)
+        else
+            ui.fill(px, y, w, 1, P.ui.dim)
+            ui.fill(px, y + h - 1, w, 1, P.ui.dim)
+            ui.fill(px, y + 1, 1, h - 2, P.ui.dim)
+            ui.fill(px + w - 1, y + 1, 1, h - 2, P.ui.dim)
+        end
+    end
+    return max * (w + gap) - gap
+end
+
 -- Chip: accent pill with ink text, centered on cx; `y` is its top.
 function ui.chip(label, cx, y)
     local w, h = ui.width(label) + 6, ui.CAP_HEIGHT + 4

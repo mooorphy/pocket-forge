@@ -15,6 +15,20 @@ describe("synth", function()
         end
     end)
 
+    it("mixes layers over the longest one's length, clamped", function()
+        local rate = 8000
+        local tone = { wave = "square", freq = 200, sustain = 0.05, volume = 1 }
+        local mix = Synth.render({ layers = { tone, params }, volume = 2 }, rate)
+        assert.are.equal(math.floor(0.06 * rate), #mix)
+        assert.are.equal(0.06, Synth.length({ layers = { tone, params } }))
+        local loud = false
+        for _, s in ipairs(mix) do
+            assert.is_true(s >= -1 and s <= 1)
+            loud = loud or math.abs(s) == 1
+        end
+        assert.is_true(loud)
+    end)
+
     it("rejects unknown waves", function()
         assert.has_error(function()
             Synth.render({ wave = "organ", freq = 100, sustain = 0.01 }, 8000)

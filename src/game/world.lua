@@ -30,6 +30,35 @@ local floor, abs, min = math.floor, math.abs, math.min
 local World = {}
 World.__index = World
 
+-- Every event type a step can report (sounds must cover each one).
+World.EVENTS = {
+    "jump",
+    "dash",
+    "land",
+    "mote",
+    "checkpoint",
+    "stomp",
+    "defeat",
+    "hurt",
+    "fall",
+    "respawn",
+    "goal",
+    "lost",
+    "crumble",
+    "break",
+    "regrow",
+    "podDrop",
+    "shatter",
+    "doorShut",
+    "bossCharge",
+    "bossWall",
+    "bossHit",
+    "bossPhase",
+    "bossLunge",
+    "bossDown",
+    "bossGone",
+}
+
 local function overlap(a, b)
     return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
 end
@@ -455,10 +484,35 @@ function World:updateLanterns()
     end
 end
 
--- input: the game's InputState.
+-- The title's backdrop: the clock, the moving platforms and the enemy
+-- patrols run; the creature is left out (nothing touches it, no events).
+function World:demoStep(dt)
+    self.eventCount = 0
+    self.frame = self.frame + 1
+    self.time = self.time + dt
+    local t = self.frame / engineConfig.FPS
+    for _, e in ipairs(self.level.plats) do
+        if e.platform == "mover" then
+            Platforms.update(e, t, dt, self.player, config.crumble)
+        end
+    end
+    for _, e in ipairs(self.level.entities) do
+        if e.enemy and e.alive then
+            if e.kind == "crawler" then
+                self:patrol(e, dt)
+            else
+                self:fly(e, dt)
+            end
+        end
+    end
+end
+
+-- input: the game's InputState. After the level ended only the frame
+-- counter runs on (blinks, flicker and particles in the end screens).
 function World:step(input, dt)
     self.eventCount = 0
     if self.status ~= "running" then
+        self.frame = self.frame + 1
         return
     end
     self.frame = self.frame + 1

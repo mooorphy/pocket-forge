@@ -33,7 +33,6 @@
 --   finish   a 9-tile dash pit, then the great lantern on a rise
 return {
     id = "edge",
-    name = "Edge of the Wood",
     W = 340,
     H = 40,
     build = function(b)

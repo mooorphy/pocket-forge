@@ -17,6 +17,9 @@ levels.list = {
     require("src.game.levels.climb"),
 }
 
+-- The run: the levels a game from the title plays, in order.
+levels.run = { "edge", "roots", "grove" }
+
 levels.byId = {}
 for _, def in ipairs(levels.list) do
     levels.byId[def.id] = def
@@ -30,6 +33,32 @@ function levels.build(id)
         checkpoint = config.lantern,
         extend = entities,
     })
+end
+
+local moteCounts = {}
+
+-- How many motes a level holds (built once, then cached).
+function levels.moteCount(id)
+    local n = moteCounts[id]
+    if not n then
+        n = 0
+        for _, e in ipairs(levels.build(id).entities) do
+            if e.kind == "mote" then
+                n = n + 1
+            end
+        end
+        moteCounts[id] = n
+    end
+    return n
+end
+
+-- The motes of every level of the run.
+function levels.runMoteCount()
+    local n = 0
+    for _, id in ipairs(levels.run) do
+        n = n + levels.moteCount(id)
+    end
+    return n
 end
 
 -- The creatures as the level check wants them: { id, w, h, phys }.

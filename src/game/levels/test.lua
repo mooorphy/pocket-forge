@@ -23,7 +23,6 @@
 --          it; then the great lantern
 return {
     id = "test",
-    name = "Test Grove",
     W = 280,
     H = 20,
     build = function(b)

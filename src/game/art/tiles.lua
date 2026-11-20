@@ -81,6 +81,79 @@ local function ground(open, depth, variant, light)
     return g
 end
 
+-- Bark for the inside of a giant trunk (below its grassy top): vertical
+-- grain that repeats down a column, so a column keeps its variant all the
+-- way down; a light rim on an open left side, a dark one on the right
+-- (light from the top left); moss specks in the first row under the top;
+-- a knot now and then.
+tiles.BARK_VARIANTS = 4
+
+-- Bands across a trunk for its round shading: 1 the dark right side, 2 the
+-- middle, 3 the lit left side.
+tiles.BARK_SHADES = 3
+
+-- open: LEFT and RIGHT bits; depth 1 (right under the top) or 2 (deeper);
+-- shade: the band across the trunk; knot: a knot instead of plain grain.
+function tiles.barkName(open, variant, depth, shade, knot)
+    local sides = band(open, tiles.LEFT + tiles.RIGHT)
+    return ("bark_%d_%d_%d_%d%s"):format(sides, variant, depth, shade, knot and "_knot" or "")
+end
+
+local function bark(open, variant, depth, shade, knot)
+    local g = Grid.new(T, T)
+    local left, right = band(open, tiles.LEFT) > 0, band(open, tiles.RIGHT) > 0
+    for ly = 0, T - 1 do
+        for lx = 0, T - 1 do
+            -- Cracks run down whole columns, wobbling a pixel now and then;
+            -- the pixel left of a crack catches the light. The side bands
+            -- mix a darker or lighter tone into the plain bark.
+            local wob = D.hash(variant * 5 + ly, 41) < 0.25 and 1 or 0
+            local function crack(x)
+                return D.hash((x - wob) % T + variant * 17, 23) < 0.16
+            end
+            local checker = (lx + ly) % 2 == 0
+            local col = P.bark2
+            if shade == 1 and checker then
+                col = P.bark1
+            elseif shade == 3 and checker then
+                col = P.bark3
+            end
+            if crack(lx) then
+                col = P.bark1
+            elseif crack(lx + 1) then
+                col = P.bark3
+            elseif D.hash(lx + variant * 9, ly + 61) > 0.93 then
+                col = P.bark3
+            end
+            if knot then
+                local dx, dy = lx - 3.5, ly - 4
+                local r = dx * dx + dy * dy * 1.6
+                if r < 3 then
+                    col = P.bark1
+                elseif r < 7 then
+                    col = (dx < 0 and dy < 0) and P.bark4 or P.bark3
+                end
+            end
+            if
+                depth == 1
+                and ly < 2
+                and D.hash(lx + variant * 3, ly + 7) < (ly == 0 and 0.5 or 0.2)
+            then
+                col = ly == 0 and P.moss2 or P.moss1
+            end
+            if left and lx == 0 then
+                col = P.bark4
+            elseif left and lx == 1 and col == P.bark2 then
+                col = P.bark3
+            elseif right and lx == T - 1 then
+                col = P.bark1
+            end
+            Grid.set(g, lx, ly, col)
+        end
+    end
+    return g
+end
+
 -- Branch, one-way platform: kind "l", "m", "r" (ends and middle) or "s"
 -- (a single tile).
 local function branch(kind)
@@ -240,6 +313,19 @@ function tiles.entries()
             for v = 1, tiles.VARIANTS do
                 add(tiles.groundName(open, depth, v), ground(open, depth, v))
                 add(tiles.groundName(open, depth, v, true), ground(open, depth, v, true))
+            end
+        end
+    end
+    for _, sides in ipairs({ 0, tiles.LEFT, tiles.RIGHT, tiles.LEFT + tiles.RIGHT }) do
+        for v = 1, tiles.BARK_VARIANTS do
+            for depth = 1, 2 do
+                for shade = 1, tiles.BARK_SHADES do
+                    add(tiles.barkName(sides, v, depth, shade), bark(sides, v, depth, shade))
+                    if sides == 0 then
+                        local name = tiles.barkName(sides, v, depth, shade, true)
+                        add(name, bark(sides, v, depth, shade, true))
+                    end
+                end
             end
         end
     end

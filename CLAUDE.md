@@ -41,7 +41,7 @@ to this contract.
 | `make replays` | Re-run recorded replays in `tests/replays/` |
 | `make shot [SCENE=…] [FRAMES=…]` | Screenshots to `out/shots/` (default: all `Game.scenes`; also `replay:<file>:<frame>`) |
 | `make bench [CASE=…]` | Benchmark `Game.bench` cases, writes `out/bench-<case>.json`, fails over budget |
-| `make sounds` | The game's sounds as WAV to `out/sounds/` |
+| `make sounds` | The game's sounds and music loops (`loop_*`) as WAV to `out/sounds/` |
 | `make check` | fmt-check, lint, shellcheck, test, game-check, sim, replays (run by the Stop hook) |
 | `make package` | `dist/game.love` with `build.txt` |
 | `make rocks` | Rebuild the local luacheck/busted tree `.rocks/` |
@@ -66,11 +66,13 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
 - `src/engine/`: LÖVE-facing and generic: `app` (args, mode dispatch),
   `input`, `storage` (save files, play mode only), `modes/` (play, sim,
   replay, shot, bench), `render/` (screen, atlas, pixel, font),
-  `audio/sfx` (effects, background-rendered loops), `ui/` (widgets in the
-  palette's UI roles, dithered fade).
+  `audio/sfx` (effects at load, loops rendered in the background in the
+  given order, loop fades), `ui/` (widgets in the palette's UI roles,
+  pips, dithered fade).
 - `src/game/`: the game. `init.lua` implements the contract; `config.lua`
   holds every game tunable; `palette.lua`, `strings.lua` (all in-game
-  text), `sounds.lua` (synth presets); logic modules stay free of `love`
+  text), `sounds.lua` (synth presets per event), `songs.lua` (music
+  loops and ambience beds in render order); logic modules stay free of `love`
   so busted can test them.
 - `tests/unit/core/` (engine), `tests/unit/game/`, `tests/sim/`, `tests/replays/`.
 - `tools/`: LuaJIT CLI tools (sound export, game check). `assets/fonts/`:
@@ -113,7 +115,7 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
   runs when the tree has changes.
 - Commit only when the developer asks; never push without an explicit yes.
 
-## Game: Lumen (Milestone 2, in progress)
+## Game: Lumen (Milestone 2, waiting for the hand test)
 
 A small platformer in a night forest (spec: `docs/milestones/m2.md`). One
 creature, the wisp-fox, a cute chibi monster: A jumps, the D-pad runs, B
@@ -123,11 +125,14 @@ thorns, pits, crawlers, flutter-shades and falling thorn pods cost
 hearts. Glowing leaves move on a path and carry the fox; crumbling
 branches fall 0.4 s after a landing and regrow.
 
-Phase D state: no title or menus yet, the game starts straight in level 1
+Phase E state: `make run` starts at the title; the run plays level 1
 (`src/game/levels/edge.lua`: two screens high, a main path on row 33 and
-an optional canopy on row 17, two lanterns, layout in the file header); A
-or Start restarts after the end (after a game over inside the boss arena
-at its entrance, motes and time kept). `make run OPTS="checkpoint=1"` starts at
+an optional canopy on row 17, two lanterns, layout in the file header),
+2 and 3 with cards, pause, win, game over (Retry inside the boss arena
+starts at its door, motes and time kept), final screen and credits
+(`flow.lua` pure, `screens.lua` draws; `run.lua`, `records.lua` for the
+save). Dev opts start straight in a level without a card:
+`make run OPTS="checkpoint=1"` starts at
 a checkpoint, `OPTS="at=147"` on the topmost floor of a tile column,
 `OPTS="at=84 row=30"` on the first floor at or below row 30 (the main path
 under the canopy), `OPTS="level=roots"` in level 2 (Hollow Roots,
@@ -135,7 +140,8 @@ under the canopy), `OPTS="level=roots"` in level 2 (Hollow Roots,
 from row 14 to 38 and back up, two optional galleries, layout in the
 file header), `OPTS="level=grove"` in level 3 (Heart Grove,
 `levels/grove.lua`: three screens high, a climb, a crossing over trunk
-tops, two crown routes, a descent, the boss arena at the end;
+tops (`b.trunk`: bark below the top), two crown routes, a descent, the
+boss arena at the end;
 `OPTS="level=grove boss=1"` starts inside the arena with the fight on,
 `boss=2` in the dark phase, `hits=2` with hits already landed),
 `OPTS="level=test"` in the development level
@@ -143,6 +149,19 @@ tops, two crown routes, a descent, the boss arena at the end;
 the vertical development level (`levels/climb.lua`, 2.5 screens high, for
 the camera and the vertical backdrop).
 
+- `src/game/flow.lua`: the scene machine (pure): title (level 1 in
+  `World:demoStep`, panning), card, level, pause, win, over, final,
+  credits; dithered fades with input held; it asks the instance for
+  sounds, the `song` and `ambience` loops, volume, mute and save flushes.
+  `run.lua` (levels in order, totals in whole frames), `records.lua`
+  (bests per level and run, volume, mute; written only in a run from the
+  title). `screens.lua` draws the scenes. Snapshot `scene`, `run`; its
+  `frame` is the flow's. Unit tests drive the flow in `flow_spec`
+  (headless runs stop at a level's end).
+- Sound: `sounds.lua` (`presets` per `World.EVENTS` entry and flow sound,
+  `silent`; a unit test checks coverage; presets may have `layers`),
+  `songs.lua` (night bed, forest song, cave bed, boss song); `make
+  sounds` writes them all as WAV.
 - `src/game/platformer/`: genre modules without Lumen content (physics with
   dash, crouch and riding platform entities `L.plats`, `platforms.lua`
   for movers and crumblers, level builder, reach and reachability graph,

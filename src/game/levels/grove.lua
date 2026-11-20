@@ -35,7 +35,6 @@
 --            (col 342); the beast's fight starts once the fox is inside
 return {
     id = "grove",
-    name = "Heart Grove",
     W = 360,
     H = 60,
     build = function(b)
@@ -63,7 +62,7 @@ return {
         b.crawler(60, 42)
         b.block(66, 70, 38, 38)
         b.mote(68, 37)
-        b.block(72, 95, 36, 59)
+        b.trunk(72, 95, 36, 59)
         b.shade(85, 32)
         b.checkpoint(90, 36)
 
@@ -97,10 +96,10 @@ return {
         -- crossing
         b.shade(98, 32)
         b.mote(98, 33)
-        b.block(102, 117, 36, 59)
+        b.trunk(102, 117, 36, 59)
         b.leaf(118, 36, 129, 36, 3)
         b.mote(124, 33)
-        b.block(132, 147, 36, 59)
+        b.trunk(132, 147, 36, 59)
         b.block(132, 140, 28, 30)
         b.pod(134, 31)
         b.pod(138, 31)
@@ -108,14 +107,14 @@ return {
         b.block(155, 158, 36, 38)
         b.mote(156, 35)
         b.crumble(160, 162, 36)
-        b.block(164, 181, 36, 59)
+        b.trunk(164, 181, 36, 59)
         b.crawler(174, 36)
         b.shade(187, 31)
         b.motes(184, 190, 31, 3)
-        b.block(193, 204, 36, 59)
+        b.trunk(193, 204, 36, 59)
         b.lowShade(199, 36)
         b.motes(197, 201, 35, 4)
-        b.block(210, 235, 36, 59)
+        b.trunk(210, 235, 36, 59)
         b.checkpoint(230, 36)
 
         -- crown B

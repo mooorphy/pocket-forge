@@ -1,19 +1,24 @@
 -- Lumen: implements the game contract (docs/contract.md) on top of the pure
--- world in world.lua and the drawing in view.lua. Phase B: starts straight
--- in a level; the title and the run arrive in phase E.
+-- scene flow in flow.lua (title, cards, levels, menus, run, records) and
+-- the drawing in screens.lua and view.lua. The instance plays the sounds
+-- the flow asks for, applies its volume and writes the save.
 --
--- opts: level (default config.defaultLevel), checkpoint (start at that
+-- Without opts the game starts at the title. Dev opts start straight in a
+-- level: level (default config.defaultLevel), checkpoint (start at that
 -- checkpoint, 1-based), at (start on the floor of that tile column; for
 -- scenes and `make run`), row (with at: the first floor at or below that
--- row), sheet (draw the sprite sheet instead).
+-- row), boss and hits (inside the arena with the fight on), sheet (draw
+-- the sprite sheet instead).
 local engineConfig = require("src.config")
-local config = require("src.game.config")
-local World = require("src.game.world")
-local Anim = require("src.game.anim")
-local Fx = require("src.game.fx")
+local Volume = require("src.core.volume")
+local Flow = require("src.game.flow")
 local view = require("src.game.view")
+local screens = require("src.game.screens")
+local config = require("src.game.config")
 local sounds = require("src.game.sounds")
+local songs = require("src.game.songs")
 local sfx = require("src.engine.audio.sfx")
+local storage = require("src.engine.storage")
 
 local Game = {}
 
@@ -34,77 +39,81 @@ Game.actions = {
 local Instance = {}
 Instance.__index = Instance
 
-local DT = 1 / engineConfig.FPS
-
-local function newWorld(opts, checkpoint)
-    return World.new(opts.level or config.defaultLevel, config.defaultCreature, {
-        checkpoint = checkpoint,
-        at = opts.at,
-        row = opts.row,
-        boss = opts.boss,
-        hits = opts.hits,
-    })
-end
-
--- After a game over: the level start, or inside the arena its entrance
--- with the motes and the time so far (phase E puts this behind Retry).
-local function retryWorld(opts, w)
-    if w.status == "lost" and w.beast then
-        return World.new(
-            w.levelId,
-            config.defaultCreature,
-            { checkpoint = w.checkpoint, carry = w:carry() }
-        )
-    end
-    return newWorld(opts)
-end
-
+-- The save store: empty outside play mode (src/engine/storage.lua), so
+-- headless runs never see the player's records.
 function Game.new(_, opts)
     opts = opts or {}
-    return setmetatable({
+    local store = storage.openSave()
+    local self = setmetatable({
         opts = opts,
-        world = newWorld(opts, opts.checkpoint),
-        anim = Anim.new(),
-        fx = Fx.new(),
+        store = store,
+        flow = Flow.new(opts, store),
+        playing = {}, -- loop slot ("song", "ambience") -> loop name
     }, Instance)
+    self:applySound()
+    return self
 end
 
 function Game.load()
     view.load()
-    sfx.load(sounds)
+    sfx.load(sounds.presets, songs)
+end
+
+local LOOP_SLOTS = { "song", "ambience" }
+
+-- Volume and mute, and the loops the flow wants: the one a slot plays
+-- fades out, the new one fades in.
+function Instance:applySound()
+    local f = self.flow
+    if f.soundChanged then
+        f.soundChanged = false
+        sfx.setVolume(Volume.master(f.volume, f.muted))
+    end
+    for _, slot in ipairs(LOOP_SLOTS) do
+        local want, cur = f[slot], self.playing[slot]
+        if want ~= cur then
+            if cur then
+                sfx.loop(cur, false, f.fadeOut)
+            end
+            if want then
+                sfx.loop(want, true, config.flow.musicFadeIn)
+            end
+            self.playing[slot] = want
+        end
+    end
 end
 
 function Instance:step(input)
-    local w = self.world
-    if w.status ~= "running" then
-        if input:pressed("confirm") or input:pressed("pause") then
-            self.world, self.anim, self.fx = retryWorld(self.opts, w), Anim.new(), Fx.new()
-        end
-        return
+    local f = self.flow
+    f:step(input)
+    for i = 1, f.soundCount do
+        sfx.play(f.sounds[i])
     end
-    w:step(input, DT)
-    self.anim:update(w, DT)
-    self.fx:update(w, DT)
-    for i = 1, w.eventCount do
-        sfx.play(w.events[i].type)
+    self:applySound()
+    if f.flush then
+        f.flush = false
+        storage.flush(self.store)
     end
 end
 
 function Instance:snapshot()
-    return self.world:snapshot()
+    return self.flow:snapshot()
 end
 
 function Instance:draw()
     if self.opts.sheet then
         view.drawSheet(type(self.opts.sheet) == "string" and self.opts.sheet or nil)
     else
-        view.draw(self.world, self.anim, self.fx)
+        screens.draw(self.flow)
     end
 end
 
 function Instance:recordOpts()
-    local w = self.world
-    return { level = w.levelId, checkpoint = w.checkpoint }
+    return self.flow:recordOpts()
+end
+
+function Instance:interrupt()
+    self.flow:interrupt()
 end
 
 -- Test level at a checkpoint.
@@ -147,6 +156,35 @@ local function stompFromLedge(t)
     t.hold("left", 250, 256)
 end
 
+-- Presses A at frame f, then lets the scene run on (menus, cards).
+local function pressAt(f, before)
+    return function(t)
+        if before then
+            before(t)
+        end
+        t.press("confirm", f)
+    end
+end
+
+-- Opens pause at frame 5 and moves the focus down n items.
+local function pauseDown(n, after)
+    return function(t)
+        t.press("pause", 5)
+        for i = 1, n do
+            t.press("down", 10 + i * 5)
+        end
+        if after then
+            after(t, 15 + n * 5)
+        end
+    end
+end
+
+local function walkRight(frames)
+    return function(t)
+        t.hold("right", 0, frames - 1)
+    end
+end
+
 local lastHitOpts = { level = "grove", boss = 2, hits = 2 }
 
 -- Phase 2 with two hits landed: to the right wall, up onto the right
@@ -177,7 +215,7 @@ local function sweep(name, level)
         frames = 600,
         opts = { level = level },
         drive = function(inst, frame)
-            local w = inst.world
+            local w = inst.flow.world
             lock.x = pingPong(frame, 2, w.levelW - engineConfig.VW)
             lock.y = pingPong(frame, 1, w.levelH - engineConfig.VH)
             w.camera.lock = lock
@@ -187,6 +225,67 @@ local function sweep(name, level)
 end
 
 Game.scenes = {
+    { name = "title", frames = 1 },
+    { name = "title_pan", frames = 900 },
+    { name = "fade_mid", frames = 11, input = pressAt(2) },
+    { name = "card_edge", frames = 40, input = pressAt(2) },
+    {
+        name = "card_roots",
+        opts = edge(324),
+        frames = 190,
+        input = pressAt(150, walkRight(60)),
+    },
+    {
+        name = "card_grove",
+        opts = roots(380, 14),
+        frames = 340,
+        input = pressAt(300, walkRight(200)),
+    },
+    { name = "pause", opts = { level = "edge" }, frames = 40, input = pauseDown(0) },
+    { name = "pause_sound", opts = { level = "edge" }, frames = 40, input = pauseDown(1) },
+    {
+        name = "pause_quiet",
+        opts = { level = "edge" },
+        frames = 50,
+        input = pauseDown(1, function(t, f)
+            t.press("left", f)
+            t.press("left", f + 5)
+        end),
+    },
+    {
+        name = "credits",
+        opts = { level = "edge" },
+        frames = 70,
+        input = pauseDown(3, function(t, f)
+            t.press("confirm", f)
+        end),
+    },
+    {
+        name = "toast_mute",
+        opts = { level = "edge" },
+        frames = 20,
+        input = function(t)
+            t.press("mute", 5)
+        end,
+    },
+    { name = "win_edge", opts = edge(324), frames = 100, input = walkRight(60) },
+    {
+        name = "win_grove",
+        opts = lastHitOpts,
+        frames = 410,
+        input = lastHit,
+    },
+    {
+        name = "final",
+        opts = lastHitOpts,
+        frames = 520,
+        input = function(t)
+            lastHit(t)
+            t.press("confirm", 470)
+        end,
+    },
+    { name = "over", opts = cp(1), frames = 340, input = walkRight(340) },
+    { name = "over_arena", opts = bossFight(1), frames = 730 },
     { name = "sheet", opts = { sheet = true }, frames = 1 },
     { name = "sheet_beast", opts = { sheet = "beast" }, frames = 1 },
     { name = "edge_start", opts = { level = "edge" }, frames = 1 },
@@ -402,17 +501,11 @@ Game.scenes = {
             t.hold("right", 0, 59)
         end,
     },
-    {
-        name = "lost",
-        opts = cp(1),
-        frames = 400,
-        input = function(t)
-            t.hold("right", 0, 399)
-        end,
-    },
 }
 
 Game.bench = {
+    -- The title: level 1 in its demo step, the slow pan, the logo.
+    { name = "title", frames = 600, opts = {} },
     sweep("edge_sweep", "edge"),
     sweep("roots_sweep", "roots"),
     sweep("grove_sweep", "grove"),
@@ -423,7 +516,7 @@ Game.bench = {
         frames = 600,
         opts = { level = "grove", boss = 2 },
         drive = function(inst)
-            inst.world.invuln = 1
+            inst.flow.world.invuln = 1
         end,
     },
     sweep("test_sweep", "test"),

@@ -140,7 +140,7 @@ config.boss = {
     lunge = 200, -- px/s
     open = 1.6,
     highLift = 26, -- px between the floor and the beast's bottom in a high sweep
-    diveFrom = 150, -- px above the floor a dive starts
+    diveFrom = 110, -- px above the floor a dive starts: the glint shows under the HUD
     down = 2.0, -- s of dissolving after the last hit, then the level is won
     downStop = 0.3, -- s the world holds still on the last hit
     -- The lunges in order (then again): low sweeps along the floor, high
@@ -240,8 +240,23 @@ config.ambient = {
 -- play); `hazardBox` is the part of a hazard tile that hurts.
 config.levelCheck = { margin = 1.2, hazardBox = config.thorn }
 
--- Until the title flow arrives (phase E): the level and creature a plain
--- `make run` starts in.
+-- Scene flow (src/game/flow.lua), in frames unless noted.
+config.flow = {
+    fade = 15, -- each half of a dithered fade
+    card = 150, -- a level card moves on by itself
+    winDelay = 60, -- after the goal, before the win window
+    overDelay = 45, -- after the last heart, before the game over window
+    toast = 75, -- the mute chip
+    titlePan = 12, -- px/s, the title's camera along level 1
+    soundMargin = 32, -- px outside the view where world sounds still play
+    ambience = "night", -- a level's ambience bed unless its look names one
+    musicFadeIn = 0.3, -- s, a loop starting
+    musicFadeOut = 0.6, -- s, a loop stopping
+    bossFadeOut = 1.0, -- s, the boss song after the last hit
+}
+
+-- The level the dev opts (checkpoint, at, boss, ...) start in when they
+-- name none.
 config.defaultLevel = "edge"
 config.defaultCreature = "fox"
 

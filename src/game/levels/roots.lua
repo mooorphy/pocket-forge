@@ -34,10 +34,15 @@
 --            floor (row 22), a crawler, the great lantern (col 392)
 return {
     id = "roots",
-    name = "Hollow Roots",
     W = 400,
     H = 46,
-    look = { backdrop = "roots", night = "nightCave", leaves = false, lightEarth = true },
+    look = {
+        backdrop = "roots",
+        night = "nightCave",
+        leaves = false,
+        lightEarth = true,
+        ambience = "cave",
+    },
     build = function(b)
         b.block(0, 399, 0, 45)
 

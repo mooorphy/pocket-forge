@@ -28,7 +28,6 @@ local Ambient = require("src.game.ambient")
 local atlas = require("src.engine.render.atlas")
 local pixel = require("src.engine.render.pixel")
 local font = require("src.engine.render.font")
-local ui = require("src.engine.ui.widgets")
 
 local bor = bit.bor
 local floor = math.floor
@@ -122,6 +121,8 @@ local function groundDepth(L, tx, ty)
     return d
 end
 
+local NO_TRUNKS = {}
+
 local function pick(list, tx, ty, salt)
     return list[floor(D.hash(tx * 7 + salt, ty * 13) * #list) + 1]
 end
@@ -130,6 +131,27 @@ end
 -- CHUNK columns, so a frame draws only the one or two in view (cave levels
 -- are mostly solid tiles).
 local CHUNK = 64
+
+-- The trunk (b.trunk) a tile lies in, or nil.
+local function trunkAt(L, tx, ty)
+    for _, t in ipairs(L.trunks or NO_TRUNKS) do
+        if tx >= t.x0 and tx <= t.x1 and ty > t.top and ty <= t.bottom then
+            return t
+        end
+    end
+    return nil
+end
+
+-- A trunk's inside: bark, one grain variant per column, lit on its left
+-- quarter and dark on its right third, a knot now and then away from its
+-- sides.
+local function barkTile(trunk, open, tx, ty, depth)
+    local v = floor(D.hash(tx, 31) * tiles.BARK_VARIANTS) + 1
+    local u = (tx - trunk.x0 + 0.5) / (trunk.x1 - trunk.x0 + 1)
+    local shade = u < 0.25 and 3 or (u > 0.67 and 1 or 2)
+    local knot = open == 0 and D.hash(tx, ty + 90) < 0.03
+    return tiles.barkName(open, v, depth > 1 and 2 or 1, shade, knot)
+end
 
 local function buildChunk(L, look, cx0, cx1)
     local T = L.T
@@ -146,7 +168,12 @@ local function buildChunk(L, look, cx0, cx1)
                 local top = bit.band(open, tiles.TOP) > 0
                 local v = floor(D.hash(tx, ty) * tiles.VARIANTS) + 1
                 local depth = top and 0 or groundDepth(L, tx, ty)
-                add(tiles.groundName(open, depth, v, look.lightEarth), tx, ty)
+                local trunk = not top and trunkAt(L, tx, ty)
+                if trunk then
+                    add(barkTile(trunk, open, tx, ty, depth), tx, ty)
+                else
+                    add(tiles.groundName(open, depth, v, look.lightEarth), tx, ty)
+                end
                 local above = LB.tileAt(L, tx, ty - 1)
                 if top and above == LB.AIR and ty > 0 and D.hash(tx, ty + 50) < 0.45 then
                     add("deco_" .. pick(tiles.DECO, tx, ty, 3), tx, ty - 1)
@@ -215,7 +242,7 @@ local function flicker(world, salt)
     return floor((world.frame + salt * 7) / 9) % 2 + 1
 end
 
-local function drawGlows(lg, world)
+local function drawGlows(lg, world, opts)
     local L = world.level
     lg.setColor(1, 1, 1, glow.ALPHA)
     for i, cp in ipairs(L.checkpoints) do
@@ -241,8 +268,10 @@ local function drawGlows(lg, world)
             centred(lg, glow.name("leaf", flicker(world, i)), e.x + e.w / 2, e.y + 2)
         end
     end
-    local p = world.player
-    centred(lg, glow.name("cool", 1), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
+    if opts.player ~= false then
+        local p = world.player
+        centred(lg, glow.name("cool", 1), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
+    end
     lg.setColor(1, 1, 1)
 end
 
@@ -554,7 +583,7 @@ local NO_SPOTS = {}
 
 -- The light map: night everywhere, pools of light lifting it, multiplied
 -- over everything drawn so far.
-local function drawLightMap(lg, world, look, camX, camY)
+local function drawLightMap(lg, world, look, camX, camY, opts)
     local L, pools = world.level, light
     local screen = lg.getCanvas()
     lg.setCanvas(lightCanvas)
@@ -599,11 +628,16 @@ local function drawLightMap(lg, world, look, camX, camY)
     for _, s in ipairs(b and b.safe or NO_SPOTS) do
         centred(lg, pools.name("safe"), s.x, s.y - 6)
     end
-    local p = world.player
-    local dark = b and b.phase == 2 and b.state ~= "down" and b.state ~= "gone"
-    local own = dark and "creatureDark" or "creature"
-    centred(lg, pools.name(own), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
+    if opts.player ~= false then
+        local p = world.player
+        local dark = b and b.phase == 2 and b.state ~= "down" and b.state ~= "gone"
+        local own = dark and "creatureDark" or "creature"
+        centred(lg, pools.name(own), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
+    end
     lg.pop()
+    for _, extra in ipairs(opts.pools or NO_SPOTS) do
+        centred(lg, pools.name(extra[1]), extra[2], extra[3])
+    end
     lg.setCanvas(screen)
     lg.setBlendMode("multiply", "premultiplied")
     lg.draw(lightCanvas, 0, 0)
@@ -657,21 +691,22 @@ local function drawHud(lg, world)
     lg.print(s, VW - 4 - f:getWidth(s), 0)
 end
 
-local function drawEnd(world)
-    local w, h = 150, 38
-    local x, y = floor((VW - w) / 2), floor((VH - h) / 2)
-    ui.window(x, y, w, h)
-    local won = world.status == "won"
-    ui.centered(
-        won and strings.won or strings.lost,
-        y + 7,
-        won and P.ui.accent or P.ui.text,
-        "bold"
-    )
-    ui.centered(strings.again, y + 21, P.ui.dim)
+-- An atlas piece at x, y (top left) or centred on cx, cy, for the screens.
+function view.sprite(name, x, y)
+    quad(love.graphics, name, x, y)
 end
 
-function view.draw(world, anim, effects)
+function view.centred(name, cx, cy)
+    centred(love.graphics, name, cx, cy)
+end
+
+local DRAW_ALL = {}
+
+-- opts (optional): hud = false leaves the HUD out, player = false the
+-- creature and its light (the title), pools = { { kind, x, y } } adds
+-- light pools at screen positions.
+function view.draw(world, anim, effects, opts)
+    opts = opts or DRAW_ALL
     local lg = love.graphics
     local L = world.level
     local look = lookOf(world.levelId)
@@ -694,7 +729,7 @@ function view.draw(world, anim, effects)
         end
     end
     drawPodShadows(lg, world)
-    drawGlows(lg, world)
+    drawGlows(lg, world, opts)
     drawPlatforms(lg, world)
     drawLanterns(lg, world)
     drawMotes(lg, world)
@@ -704,10 +739,14 @@ function view.draw(world, anim, effects)
         drawArena(lg, world)
     end
     drawAmbient(world, look, camX, camY)
-    drawPlayer(lg, world, anim)
-    drawFx(lg, effects)
+    if opts.player ~= false then
+        drawPlayer(lg, world, anim)
+    end
+    if effects then
+        drawFx(lg, effects)
+    end
     lg.pop()
-    drawLightMap(lg, world, look, camX, camY)
+    drawLightMap(lg, world, look, camX, camY, opts)
     if L.arena then
         lg.push()
         lg.translate(-camX, -camY)
@@ -721,9 +760,8 @@ function view.draw(world, anim, effects)
             lg.setColor(1, 1, 1)
         end
     end
-    drawHud(lg, world)
-    if world.status ~= "running" then
-        drawEnd(world)
+    if opts.hud ~= false then
+        drawHud(lg, world)
     end
     lg.setColor(1, 1, 1)
 end

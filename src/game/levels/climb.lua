@@ -12,7 +12,6 @@
 --           motes on the way down; the great lantern at the bottom
 return {
     id = "climb",
-    name = "Climb",
     W = 60,
     H = 50,
     build = function(b)

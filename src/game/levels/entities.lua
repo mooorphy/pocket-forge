@@ -14,6 +14,14 @@ return function(b, L)
         L.arena = { x0 = x0, x1 = x1, top = top, door = door, doorRows = 3, spots = spots }
     end
 
+    -- A giant trunk: solid ground in columns x0..x1 from row `top` down to
+    -- row `bottom`, drawn as bark below its grassy top (L.trunks).
+    function b.trunk(x0, x1, top, bottom)
+        b.block(x0, x1, top, bottom)
+        L.trunks = L.trunks or {}
+        L.trunks[#L.trunks + 1] = { x0 = x0, x1 = x1, top = top, bottom = bottom }
+    end
+
     -- Light mote centred in tile (tx, ty).
     function b.mote(tx, ty)
         local c = config.mote
