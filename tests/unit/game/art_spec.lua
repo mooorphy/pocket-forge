@@ -39,10 +39,10 @@ describe("art sheet", function()
             local top = bit.band(open, tiles.TOP) > 0
             for depth = top and 0 or 1, top and 0 or tiles.MAX_DEPTH do
                 for v = 1, tiles.VARIANTS do
-                    assert.is_table(
-                        byName[tiles.groundName(open, depth, v)],
-                        tiles.groundName(open, depth, v)
-                    )
+                    for _, light in ipairs({ false, true }) do
+                        local name = tiles.groundName(open, depth, v, light)
+                        assert.is_table(byName[name], name)
+                    end
                 end
             end
         end
@@ -75,19 +75,26 @@ describe("art sheet", function()
         end
     end)
 
-    it("makes the sky screen-wide and taller, and the layers seamless strips", function()
-        assert.are.same({ engineConfig.VW, backdrop.SKY_H }, { byName.sky.w, byName.sky.h })
+    it("makes every theme's back piece screen-wide and taller, the layers seamless", function()
         assert.is_true(backdrop.SKY_H > engineConfig.VH)
-        local far = byName[backdrop.FAR.name]
-        assert.are.same({ backdrop.LAYER_W, engineConfig.VH - backdrop.FAR.y }, { far.w, far.h })
-        for _, layer in ipairs(backdrop.LAYERS) do
-            local function size(piece, h)
-                local g = byName[layer.name .. "_" .. piece]
-                assert.are.same({ backdrop.LAYER_W, h }, { g.w, g.h }, layer.name .. piece)
+        for id, theme in pairs(backdrop.THEMES) do
+            local sky = byName[theme.sky]
+            assert.are.same({ engineConfig.VW, backdrop.SKY_H }, { sky.w, sky.h }, id)
+            local far = byName[theme.far.name]
+            assert.are.same(
+                { backdrop.LAYER_W, engineConfig.VH - theme.far.y },
+                { far.w, far.h },
+                id
+            )
+            for _, layer in ipairs(theme.layers) do
+                local function size(piece, h)
+                    local g = byName[layer.name .. "_" .. piece]
+                    assert.are.same({ backdrop.LAYER_W, h }, { g.w, g.h }, layer.name .. piece)
+                end
+                size("strip", backdrop.STRIP_H)
+                size("top", layer.topH)
+                size("bottom", layer.bottomH)
             end
-            size("strip", backdrop.STRIP_H)
-            size("top", layer.topH)
-            size("bottom", layer.bottomH)
         end
     end)
 
@@ -111,16 +118,27 @@ describe("art sheet", function()
         assert.are.equal(0, backdrop.STRIP_H % 5)
     end)
 
-    it("draws trunks into every row of a strip", function()
-        for _, layer in ipairs(backdrop.LAYERS) do
-            local g = byName[layer.name .. "_strip"]
-            for y = 0, g.h - 1 do
-                local any = false
-                for x = 0, g.w - 1 do
-                    any = any or g[y * g.w + x + 1] ~= false
+    it("draws trunks or roots into every row of a strip", function()
+        for _, theme in pairs(backdrop.THEMES) do
+            for _, layer in ipairs(theme.layers) do
+                local g = byName[layer.name .. "_strip"]
+                for y = 0, g.h - 1 do
+                    local any = false
+                    for x = 0, g.w - 1 do
+                        any = any or g[y * g.w + x + 1] ~= false
+                    end
+                    assert.is_true(any, layer.name .. " row " .. y)
                 end
-                assert.is_true(any, layer.name .. " row " .. y)
             end
+        end
+    end)
+
+    it("keeps every level's look to a known theme and colour", function()
+        local P = require("src.game.palette")
+        for _, def in ipairs(require("src.game.levels").list) do
+            local look = def.look or {}
+            assert.is_truthy(backdrop.THEMES[look.backdrop or "forest"], def.id)
+            assert.is_truthy(P[look.night or "night"], def.id)
         end
     end)
 end)

@@ -11,6 +11,7 @@ local P = require("src.game.palette")
 local strings = require("src.game.strings")
 local D = require("src.core.dither")
 local LB = require("src.game.platformer.level_builder")
+local levels = require("src.game.levels")
 local sheet = require("src.game.art.sheet")
 local tiles = require("src.game.art.tiles")
 local backdrop = require("src.game.art.backdrop")
@@ -18,6 +19,9 @@ local glow = require("src.game.art.glow")
 local creatures = require("src.game.art.creatures")
 local enemies = require("src.game.art.enemies")
 local challenge = require("src.game.art.challenge")
+local props = require("src.game.art.props")
+local beastArt = require("src.game.art.beast")
+local Boss = require("src.game.boss")
 local light = require("src.game.art.light")
 local Fx = require("src.game.fx")
 local Ambient = require("src.game.ambient")
@@ -34,7 +38,7 @@ local view = {}
 
 local art -- { image, quads, sizes }
 local names = {} -- atlas pieces in sheet order
-local batches = {} -- level id -> SpriteBatch of its tiles
+local batches = {} -- level id -> its tile chunks { x0, x1, batch }
 local lightCanvas
 local ambient = Ambient.new()
 
@@ -49,6 +53,27 @@ function view.load()
     end
     art = atlas.build(entries, sheet.ATLAS_W)
     lightCanvas = love.graphics.newCanvas(VW, VH)
+end
+
+-- A level's look (its `look` field over these defaults): the backdrop
+-- theme, the light map's night colour, falling leaves or not, the lighter
+-- earth tiles (caves).
+local DEFAULT_LOOK = { backdrop = "forest", night = "night", leaves = true, lightEarth = false }
+local looks = {}
+
+local function lookOf(id)
+    local look = looks[id]
+    if not look then
+        look = {}
+        for k, v in pairs(DEFAULT_LOOK) do
+            look[k] = v
+        end
+        for k, v in pairs(levels.byId[id].look or {}) do
+            look[k] = v
+        end
+        looks[id] = look
+    end
+    return look
 end
 
 local function quad(lg, name, x, y, flip)
@@ -71,7 +96,9 @@ local function groundOpen(L, tx, ty)
         return not LB.isSolid(LB.tileAt(L, x, y))
     end
     local m = 0
-    if open(tx, ty - 1) then
+    -- Above the level counts as solid here: ground reaching the top row
+    -- (cave ceilings, walls) runs on out of sight, no grass on it.
+    if ty > 0 and open(tx, ty - 1) then
         m = bor(m, tiles.TOP)
     end
     if open(tx - 1, ty) then
@@ -89,7 +116,7 @@ end
 
 local function groundDepth(L, tx, ty)
     local d = 0
-    while d < tiles.MAX_DEPTH and LB.isSolid(LB.tileAt(L, tx, ty - d - 1)) do
+    while d < tiles.MAX_DEPTH and (ty - d - 1 < 0 or LB.isSolid(LB.tileAt(L, tx, ty - d - 1))) do
         d = d + 1
     end
     return d
@@ -99,22 +126,27 @@ local function pick(list, tx, ty, salt)
     return list[floor(D.hash(tx * 7 + salt, ty * 13) * #list) + 1]
 end
 
--- All tiles of a level and their decoration in one static batch.
-local function buildBatch(L)
+-- All tiles of a level and their decoration in static batches, one per
+-- CHUNK columns, so a frame draws only the one or two in view (cave levels
+-- are mostly solid tiles).
+local CHUNK = 64
+
+local function buildChunk(L, look, cx0, cx1)
     local T = L.T
     local lg = love.graphics
-    local batch = lg.newSpriteBatch(art.image, L.W * L.H, "static")
+    local batch = lg.newSpriteBatch(art.image, (cx1 - cx0 + 1) * L.H, "static")
     local function add(name, tx, ty)
         batch:add(art.quads[name], tx * T, ty * T)
     end
     for ty = 0, L.H - 1 do
-        for tx = 0, L.W - 1 do
+        for tx = cx0, cx1 do
             local c = LB.tileAt(L, tx, ty)
             if c == LB.GROUND then
                 local open = groundOpen(L, tx, ty)
                 local top = bit.band(open, tiles.TOP) > 0
                 local v = floor(D.hash(tx, ty) * tiles.VARIANTS) + 1
-                add(tiles.groundName(open, top and 0 or groundDepth(L, tx, ty), v), tx, ty)
+                local depth = top and 0 or groundDepth(L, tx, ty)
+                add(tiles.groundName(open, depth, v, look.lightEarth), tx, ty)
                 local above = LB.tileAt(L, tx, ty - 1)
                 if top and above == LB.AIR and ty > 0 and D.hash(tx, ty + 50) < 0.45 then
                     add("deco_" .. pick(tiles.DECO, tx, ty, 3), tx, ty - 1)
@@ -132,7 +164,15 @@ local function buildBatch(L)
             end
         end
     end
-    return batch
+    return { x0 = cx0 * T, x1 = (cx1 + 1) * T, batch = batch }
+end
+
+local function buildChunks(L, look)
+    local list = {}
+    for cx0 = 0, L.W - 1, CHUNK do
+        list[#list + 1] = buildChunk(L, look, cx0, math.min(L.W - 1, cx0 + CHUNK - 1))
+    end
+    return list
 end
 
 -- A layer piece at screen row y, repeated across the screen from x off.
@@ -145,17 +185,17 @@ end
 
 -- camY runs from 0 (level top in view) to maxY (level bottom in view);
 -- each layer scrolls its share of it. Pieces off the screen are skipped.
-local function drawBackdrop(lg, camX, camY, maxY)
+local function drawBackdrop(lg, theme, camX, camY, maxY)
     local skyRange = backdrop.SKY_H - VH
     local skyY = maxY > 0 and floor(skyRange * camY / maxY) or skyRange
-    quad(lg, "sky", 0, -skyY)
+    quad(lg, theme.sky, 0, -skyY)
     local W, up = backdrop.LAYER_W, maxY - camY
-    local far = backdrop.FAR
+    local far = theme.far
     local farY = far.y + floor(up * far.parallax)
     if farY < VH then
         band(lg, far.name, -(floor(camX * far.parallax) % W), farY)
     end
-    for _, layer in ipairs(backdrop.LAYERS) do
+    for _, layer in ipairs(theme.layers) do
         local p = layer.parallax
         local off, scroll = -(floor(camX * p) % W), floor(camY * p)
         for y = -(scroll % backdrop.STRIP_H), VH - 1, backdrop.STRIP_H do
@@ -328,6 +368,150 @@ local function drawEnemies(lg, world)
     end
 end
 
+-- The beast's animation per state: { anim, frames per pose (0 holds the
+-- first pose), shake (px of a tremble) }.
+local BEAST_ANIM = {
+    wake = { "float", 12, 0 },
+    prowl = { "float", 8, 0 },
+    retreat = { "float", 8, 0 },
+    crouch = { "crouch", 4, 1 },
+    charge = { "charge", 4, 0 },
+    daze = { "daze", 10, 0 },
+    flinch = { "flinch", 0, 1 },
+    roar = { "roar", 5, 1 },
+    open = { "daze", 10, 0 },
+}
+local SITTING = { daze = true, flinch = true, open = true }
+-- Drawn over the darkness in phase 2 (drawBeastOver), not lit by it.
+local OVER = { glint = true, lunge = true, down = true }
+local FLASH = 8 -- frames the beast flashes white after a hit
+local DARK_STEP = 15 -- frames per step of the night swallowed or returning
+
+-- The arena door once shut (growing up in three steps) and the beast: a
+-- shadow on the floor under it while it floats, white flashes after a hit.
+local function drawArena(lg, world)
+    local a, T = world.level.arena, world.level.T
+    if world.doorFrame then
+        local step = math.min(3, 1 + floor((world.frame - world.doorFrame) / 6))
+        quad(lg, "gate_" .. step, a.door * T, a.top * T - props.GATE_H)
+    end
+    local b = world.beast
+    if b and b.safe then
+        -- Motes mark the spots the coming lunge misses.
+        for i, s in ipairs(b.safe) do
+            local bob = floor(math.sin((world.frame + i * 13) / 12) + 0.5)
+            local twinkle = floor((world.frame + i * 17) / 20) % 4 == 0 and 2 or 1
+            centred(lg, "mote_" .. twinkle, s.x, s.y - 6 + bob)
+        end
+    end
+    local anim = b and BEAST_ANIM[b.state]
+    if not anim or OVER[b.state] then
+        return
+    end
+    if not SITTING[b.state] then
+        lg.setColor(1, 1, 1, 0.85)
+        centred(lg, "shadow_3", b.x + b.w / 2, a.top * T + 1)
+        lg.setColor(1, 1, 1)
+    end
+    local name
+    local since = world.hitFrame and world.frame - world.hitFrame
+    if since and since < FLASH and since % 4 < 2 then
+        name = beastArt.name("flash", 1)
+    else
+        local frame = anim[2] > 0 and floor(world.frame / anim[2]) % beastArt.count(anim[1]) + 1
+            or 1
+        name = beastArt.name(anim[1], frame)
+    end
+    local dx = anim[3] > 0 and (floor(world.frame / 3) % 2 == 0 and -anim[3] or anim[3]) or 0
+    anchored(lg, name, beastArt.FEET, b.x + dx, b.y, b.w, b.h, b.dir)
+end
+
+-- The fuse while the eyes glint: dots every FUSE_STEP px along the middle
+-- of the coming lunge's path (a sweep from its wall to the far one, a dive
+-- down to the floor), lighting up one after another from the beast's side
+-- with a spark at the head; it reaches the end as the lunge starts.
+local FUSE_STEP = 6
+
+local function drawFuse(lg, world)
+    local b = world.beast
+    local a = b.arena
+    local x, y, dx, dy, n
+    if b.vy > 0 then
+        x, y, dx, dy = b.x + b.w / 2, b.y + b.h / 2, 0, FUSE_STEP
+        n = floor((a.floorY - y) / FUSE_STEP)
+    else
+        x, y, dx, dy = b.x + b.w / 2, b.y + b.h / 2, b.dir * FUSE_STEP, 0
+        n = floor((a.x1 - a.x0 - b.w) / FUSE_STEP)
+    end
+    local lit = floor(n * math.min(1, b.t / config.boss.glint))
+    for i = 0, n do
+        local name = i < lit and "fuse_lit" or (i == lit and "fuse_head" or "fuse_dim")
+        centred(lg, name, x + i * dx, y + i * dy)
+    end
+end
+
+-- Phase 2 over the darkness: the fuse and the eyes glinting where it will
+-- come from, the lunge, the dissolve after the last hit.
+local function drawBeastOver(lg, world)
+    local b = world.beast
+    if not (b and OVER[b.state]) then
+        return
+    end
+    if b.state == "glint" then
+        drawFuse(lg, world)
+    end
+    local name
+    if b.state == "glint" then
+        name = beastArt.name("eyes", floor(world.frame / 6) % 2 + 1)
+    elseif b.state == "lunge" then
+        name = beastArt.name("charge", floor(world.frame / 4) % 2 + 1)
+    else
+        local per = config.boss.down * engineConfig.FPS / beastArt.DISSOLVE
+        local k = math.min(beastArt.DISSOLVE, 1 + floor((world.frame - world.downFrame) / per))
+        name = beastArt.name("dissolve", k)
+    end
+    anchored(lg, name, beastArt.FEET, b.x, b.y, b.w, b.h, b.dir)
+end
+
+-- The light map's night: the level's, swallowed step by step into the
+-- abyss when phase 2 starts, and back once the beast goes down.
+local function nightOf(world, look)
+    local dark = P.DARK
+    if world.downFrame then
+        local k = #dark - floor((world.frame - world.downFrame) / DARK_STEP)
+        if k >= 1 then
+            return dark[k]
+        end
+    elseif world.phaseFrame then
+        return dark[math.min(#dark, 1 + floor((world.frame - world.phaseFrame) / DARK_STEP))]
+    end
+    return P[look.night]
+end
+
+-- Camera shake (whole px, from the frame counter): hardest when the beast
+-- goes down, hard after a hit, light when it hits a wall and while it
+-- roars.
+local function shake(world)
+    local amp = 0
+    local hit = world.hitFrame and world.frame - world.hitFrame
+    local wall = world.wallFrame and world.frame - world.wallFrame
+    local down = world.downFrame and world.frame - world.downFrame
+    if down and down < 90 then
+        amp = down < 24 and 4 or (down < 60 and 2 or 1)
+    elseif hit and hit < 14 then
+        amp = hit < 7 and 3 or 1
+    elseif wall and wall < 8 then
+        amp = 1
+    elseif world.beast and world.beast.state == "roar" then
+        amp = 1
+    end
+    if amp == 0 then
+        return 0, 0
+    end
+    local f = world.frame
+    return (f % 2 == 0 and amp or -amp), (floor(f / 2) % 2 == 0 and amp or -amp)
+end
+
 -- Particle callbacks: module-level so drawing allocates nothing.
 local cur = { lg = nil, L = nil }
 local FIREFLY = { "firefly_1", "firefly_2" }
@@ -358,19 +542,24 @@ local function fireflyLight(x, y, sprite)
     end
 end
 
-local function drawAmbient(world, camX, camY)
+local function drawAmbient(world, look, camX, camY)
     ambient:each("spores", world.frame, camX, camY, drawSpore)
-    ambient:each("leaves", world.frame, camX, camY, drawLeafBit)
+    if look.leaves then
+        ambient:each("leaves", world.frame, camX, camY, drawLeafBit)
+    end
     ambient:each("fireflies", world.frame, camX, camY, drawFirefly)
 end
 
+local NO_SPOTS = {}
+
 -- The light map: night everywhere, pools of light lifting it, multiplied
 -- over everything drawn so far.
-local function drawLightMap(lg, world, camX, camY)
+local function drawLightMap(lg, world, look, camX, camY)
     local L, pools = world.level, light
     local screen = lg.getCanvas()
     lg.setCanvas(lightCanvas)
-    lg.clear(P.night[1], P.night[2], P.night[3], 1)
+    local night = nightOf(world, look)
+    lg.clear(night[1], night[2], night[3], 1)
     lg.setBlendMode("lighten", "premultiplied")
     lg.push()
     lg.translate(-camX, -camY)
@@ -397,8 +586,23 @@ local function drawLightMap(lg, world, camX, camY)
         end
     end
     ambient:each("fireflies", world.frame, camX, camY, fireflyLight)
+    local b = world.beast
+    if b and Boss.open(b) then
+        centred(lg, pools.name("core"), b.x + b.w / 2, b.y + b.h / 2)
+    end
+    -- A hit flares the leaking light around the beast; going down, it
+    -- burns until it is gone.
+    local flare = world.hitFrame and world.frame - world.hitFrame < 12
+    if b and (flare or b.state == "down") then
+        centred(lg, pools.name("great"), b.x + b.w / 2, b.y + b.h / 2)
+    end
+    for _, s in ipairs(b and b.safe or NO_SPOTS) do
+        centred(lg, pools.name("safe"), s.x, s.y - 6)
+    end
     local p = world.player
-    centred(lg, pools.name("creature"), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
+    local dark = b and b.phase == 2 and b.state ~= "down" and b.state ~= "gone"
+    local own = dark and "creatureDark" or "creature"
+    centred(lg, pools.name(own), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
     lg.pop()
     lg.setCanvas(screen)
     lg.setBlendMode("multiply", "premultiplied")
@@ -470,19 +674,25 @@ end
 function view.draw(world, anim, effects)
     local lg = love.graphics
     local L = world.level
-    local batch = batches[world.levelId]
-    if not batch then
-        batch = buildBatch(L)
-        batches[world.levelId] = batch
+    local look = lookOf(world.levelId)
+    local chunks = batches[world.levelId]
+    if not chunks then
+        chunks = buildChunks(L, look)
+        batches[world.levelId] = chunks
     end
-    local camX, camY = floor(world.camera.x), floor(world.camera.y)
+    local sx, sy = shake(world)
+    local camX, camY = floor(world.camera.x) + sx, floor(world.camera.y) + sy
     lg.clear(P.ink)
     lg.setColor(1, 1, 1)
-    drawBackdrop(lg, camX, camY, math.max(0, world.levelH - VH))
+    drawBackdrop(lg, backdrop.THEMES[look.backdrop], camX, camY, math.max(0, world.levelH - VH))
     lg.push()
     lg.translate(-camX, -camY)
     cur.lg, cur.L = lg, L
-    lg.draw(batch)
+    for _, c in ipairs(chunks) do
+        if c.x1 > camX and c.x0 < camX + VW then
+            lg.draw(c.batch)
+        end
+    end
     drawPodShadows(lg, world)
     drawGlows(lg, world)
     drawPlatforms(lg, world)
@@ -490,11 +700,27 @@ function view.draw(world, anim, effects)
     drawMotes(lg, world)
     drawPods(lg, world)
     drawEnemies(lg, world)
-    drawAmbient(world, camX, camY)
+    if L.arena then
+        drawArena(lg, world)
+    end
+    drawAmbient(world, look, camX, camY)
     drawPlayer(lg, world, anim)
     drawFx(lg, effects)
     lg.pop()
-    drawLightMap(lg, world, camX, camY)
+    drawLightMap(lg, world, look, camX, camY)
+    if L.arena then
+        lg.push()
+        lg.translate(-camX, -camY)
+        drawBeastOver(lg, world)
+        lg.pop()
+        -- The last hit: the screen flashes white.
+        local down = world.downFrame and world.frame - world.downFrame
+        if down and down < 8 then
+            lg.setColor(1, 1, 1, 0.7 * (1 - down / 8))
+            lg.rectangle("fill", 0, 0, VW, VH)
+            lg.setColor(1, 1, 1)
+        end
+    end
     drawHud(lg, world)
     if world.status ~= "running" then
         drawEnd(world)
@@ -502,16 +728,18 @@ function view.draw(world, anim, effects)
     lg.setColor(1, 1, 1)
 end
 
--- Every atlas piece side by side on the screen (the sprite sheet scene);
--- the backdrop and the glows are left out (the level scenes show them).
-function view.drawSheet()
+-- Atlas pieces side by side on the screen (the sprite sheet scenes): with
+-- `prefix` only the pieces whose names start with it. The backdrop and the
+-- glows are left out (the level scenes show them).
+function view.drawSheet(prefix)
     local lg = love.graphics
     lg.clear(P.sky2)
     lg.setColor(1, 1, 1)
     local x, y, rowH = 2, 2, 0
     for _, name in ipairs(names) do
         local s = art.sizes[name]
-        if s.w < 64 and not name:match("^glow_") and not name:match("^light_") then
+        local wanted = not prefix or name:sub(1, #prefix) == prefix
+        if wanted and s.w < 64 and not name:match("^glow_") and not name:match("^light_") then
             if x + s.w > VW - 2 then
                 x, y, rowH = 2, y + rowH + 2, 0
             end

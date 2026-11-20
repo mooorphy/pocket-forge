@@ -81,7 +81,9 @@ local function moves(P, leftEdge, rightEdge)
 end
 
 -- creature: { w, h, phys }; phys may differ from the game's (a margin, no
--- ability). opts.targets: list of boxes; opts.hazardBox: { x, y, w, h }
+-- ability). opts.window: { x0, x1 }, moves only from tiles in these
+-- columns (a question about one region). opts.targets: list of boxes;
+-- opts.hazardBox: { x, y, w, h }
 -- inside a hazard tile that hurts (default the whole tile).
 -- Returns { segs, cells } where segs[i] = { id, row, x0, x1, edges = { [j]
 -- = true }, touches = { [target index] = true }, stands = the targets
@@ -127,26 +129,36 @@ function Graph.build(L, creature, opts)
         end
     end
 
-    local touched = {}
+    -- Targets by tile column, so a move frame tests only the few near it.
+    local byCol = {}
+    for i, t in ipairs(targets) do
+        for tx = floor(t.x / T), floor((t.x + t.w - 0.001) / T) do
+            byCol[tx] = byCol[tx] or {}
+            byCol[tx][#byCol[tx] + 1] = i
+        end
+    end
+
+    local touched, box = {}, { x = 0, y = 0, w = hb.w, h = hb.h }
     local function visit(b)
+        local tx0, tx1 = floor(b.x / T), floor((b.x + b.w - 0.001) / T)
         for ty = floor(b.y / T), floor((b.y + b.h - 0.001) / T) do
-            for tx = floor(b.x / T), floor((b.x + b.w - 0.001) / T) do
-                if
-                    LB.isHazard(LB.tileAt(L, tx, ty))
-                    and overlap(b.x, b.y, b.w, b.h, {
-                        x = tx * T + hb.x,
-                        y = ty * T + hb.y,
-                        w = hb.w,
-                        h = hb.h,
-                    })
-                then
-                    return false
+            for tx = tx0, tx1 do
+                if LB.isHazard(LB.tileAt(L, tx, ty)) then
+                    box.x, box.y = tx * T + hb.x, ty * T + hb.y
+                    if overlap(b.x, b.y, b.w, b.h, box) then
+                        return false
+                    end
                 end
             end
         end
-        for i, t in ipairs(targets) do
-            if overlap(b.x, b.y, b.w, b.h, t) then
-                touched[i] = true
+        for tx = tx0, tx1 do
+            local list = byCol[tx]
+            if list then
+                for _, i in ipairs(list) do
+                    if overlap(b.x, b.y, b.w, b.h, targets[i]) then
+                        touched[i] = true
+                    end
+                end
             end
         end
         return true
@@ -169,10 +181,11 @@ function Graph.build(L, creature, opts)
         return nil
     end
 
+    local win = opts.window
     for _, seg in ipairs(segs) do
         local feet = seg.row * T
         for tx = seg.x0, seg.x1 do
-            if upright[seg.row * W + tx] then
+            if upright[seg.row * W + tx] and (not win or (tx >= win[1] and tx <= win[2])) then
                 for _, m in ipairs(moves(P, tx == seg.x0, tx == seg.x1)) do
                     local x
                     if m.dir > 0 then

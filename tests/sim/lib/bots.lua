@@ -79,12 +79,13 @@ end
 
 -- Runs in direction dir; when the nearest enemy is `trigger` px away it
 -- jumps and steers over that enemy's centre to land on it. Stops after the
--- first defeat.
+-- first defeat since it started.
 function bots.stomp(dir, trigger)
-    local jumped = false
+    local jumped, base = false, nil
     local run = dir > 0 and "right" or "left"
     return function(s, _, t)
-        if s.defeated > 0 then
+        base = base or s.defeated
+        if s.defeated > base then
             return
         end
         if not jumped then
@@ -131,6 +132,23 @@ function bots.dashThrough(dir, trigger)
         if not dashed and e and level(s, e) then
             t.down("ability")
             dashed = true
+        end
+    end
+end
+
+-- Runs right along a floor too low to jump on (a tunnel) and dashes once
+-- the nearest enemy ahead is `trigger` px away. Stops after that defeat.
+function bots.tunnelDash(trigger)
+    local defeated
+    return function(s, _, t)
+        defeated = defeated or s.defeated
+        if s.defeated > defeated then
+            return
+        end
+        t.down("right")
+        local _, d = nearest(s, 1)
+        if d and d < trigger then
+            t.down("ability")
         end
     end
 end
@@ -283,7 +301,8 @@ end
 -- in column `wait` until the platform arrives at `board` ({ x, y } px,
 -- where it rests at this end), boards it (walking, plus a jump with
 -- `hop`), keeps to its middle until it arrives at `leave`, then gets off
--- to the right and walks on to column `to`.
+-- to the right and walks on to column `to`. With `duck` (px) it ducks
+-- while riding whenever an enemy is that close across.
 function bots.ride(opts)
     local state, px, py = "wait", nil, nil
     return function(s, _, t)
@@ -311,6 +330,11 @@ function bots.ride(opts)
             end
         elseif state == "ride" then
             steerTo(t, centre(p) - cx)
+            for _, e in ipairs(opts.duck and s.enemies or {}) do
+                if math.abs(centre(e) - cx) < opts.duck then
+                    t.down("down")
+                end
+            end
             if at(opts.leave) then
                 state = "leave"
             end
@@ -365,9 +389,10 @@ end
 
 -- Crosses the pit right of the ledge that ends at tile column edgeTx - 1,
 -- past the flying enemy over it, and walks on to column `to`. Waits in
--- column `wait` until go(enemy) says the enemy is in a good place, runs
--- and jumps at the edge. mode "dash": dashes once level with the enemy;
--- mode "stomp": steers onto it, and after the bounce dashes at the apex.
+-- column `wait` until go(enemy, snapshot) says the closest enemy (or one
+-- the snapshot shows) is in a good place, runs and jumps at the edge. mode
+-- "dash": dashes once level with the enemy ahead; mode "stomp": steers
+-- onto it, and after the bounce dashes at the apex.
 function bots.pitShade(opts)
     local state, prevY, defeated = "wait", nil, nil
     return function(s, _, t)
@@ -376,7 +401,7 @@ function bots.pitShade(opts)
         if state == "wait" then
             local dx = (opts.wait + 0.5) * T - cx
             steerTo(t, dx)
-            if math.abs(dx) <= 2 and e and opts.go(e) then
+            if math.abs(dx) <= 2 and e and opts.go(e, s) then
                 state, defeated = "run", s.defeated
             end
         elseif state == "run" then
@@ -387,6 +412,8 @@ function bots.pitShade(opts)
             end
         elseif state == "air" then
             t.down("jump")
+            -- In the air the enemy that matters is the one ahead.
+            e = nearest(s, 1) or e
             if opts.mode == "dash" then
                 t.down("right")
                 if e and level(s, e) then
@@ -409,6 +436,170 @@ function bots.pitShade(opts)
             t.down("right")
         end
         prevY = s.y
+    end
+end
+
+-- Fights the beast's phase 1 from a ledge: waits on the ledge's left end
+-- (`ledge` = { x0, x1, top } in tiles), so the beast charges towards the
+-- near wall and stands dazed under it; then steps off onto its back. From
+-- the floor it goes back up: to column `from`, then a jump up and right.
+-- stop(snapshot) -> true releases everything.
+function bots.bossLedge(opts)
+    local L, jumpFrame, stopped = opts.ledge, nil, false
+    local home = L.x0 * T + 1
+    return function(s, frame, t)
+        stopped = stopped or (opts.stop and opts.stop(s))
+        local b = s.boss
+        if stopped or not b then
+            return
+        end
+        local cx, feet = centre(s, W), s.y + s.h
+        if jumpFrame then
+            -- Up onto the ledge: jump and drift right until over it.
+            if frame - jumpFrame < 20 then
+                t.down("jump")
+            end
+            if frame - jumpFrame < 14 then
+                t.down("right")
+            end
+            if frame - jumpFrame > 30 then
+                jumpFrame = nil
+            end
+            return
+        end
+        if feet == L.top * T then
+            if b.open and centre(b) < cx then
+                steerTo(t, centre(b) - cx)
+                t.down("left")
+            else
+                steerTo(t, home + W / 2 - cx)
+            end
+        elseif b.open then
+            -- Falling or on the floor while it is open: onto its back.
+            steerTo(t, centre(b) - cx)
+            if feet == opts.floor * T and math.abs(centre(b) - cx) > b.w then
+                t.down("jump")
+            end
+        elseif feet == opts.floor * T then
+            local dx = (opts.from + 0.5) * T - cx
+            steerTo(t, dx)
+            if math.abs(dx) <= 2 then
+                jumpFrame = frame
+            end
+        end
+    end
+end
+
+-- Fights the beast's phase 2: in the dark it goes to the marked safe spot
+-- nearest to where the lunge will end (the far wall of a sweep, the
+-- middle for a dive), and once the beast sits open it drops onto it from
+-- above or dashes into it on the floor. The arena (tiles): floor row,
+-- x0..x1 inside, ledges { x0, x1, top, from (the floor column to jump up
+-- from), dir (the jump's direction) }, island { x0, x1, top }; a ledge's
+-- inner end faces the island.
+function bots.bossDark(opts)
+    local seq, prevY
+    local isl = opts.island
+
+    local function surfaceAt(x, row)
+        if row == opts.floor then
+            return "floor"
+        end
+        local tx = math.floor(x / T)
+        if row == isl.top and tx >= isl.x0 and tx <= isl.x1 then
+            return "island"
+        end
+        for i, l in ipairs(opts.ledges) do
+            if row == l.top and tx >= l.x0 - 1 and tx <= l.x1 + 1 then
+                return i
+            end
+        end
+    end
+
+    local function lungeEnd(b)
+        if b.y + b.h < opts.floor * T - 40 then
+            return b.x + b.w / 2
+        end
+        return b.dir > 0 and opts.x1 * T or (opts.x0 + 1) * T
+    end
+
+    local function jump(frame, dir, steer, to)
+        seq = { f = frame, dir = dir, steer = steer, to = to }
+    end
+
+    return function(s, frame, t)
+        local b = s.boss
+        if not b then
+            return
+        end
+        local cx, feet = centre(s, W), s.y + s.h
+        local grounded = prevY == s.y and feet % T == 0
+        prevY = s.y
+        if seq then
+            local since = frame - seq.f
+            if since < 20 then
+                t.down("jump")
+            end
+            if since < seq.steer then
+                t.down(seq.dir > 0 and "right" or "left")
+            elseif seq.to then
+                steerTo(t, seq.to - cx)
+            end
+            if since > 8 and grounded then
+                seq = nil
+            end
+            return
+        end
+        if b.open then
+            local dx = centre(b) - cx
+            steerTo(t, dx)
+            if feet == opts.floor * T and math.abs(dx) < 30 then
+                t.down("ability")
+            end
+            return
+        end
+        if not s.safe then
+            return
+        end
+        local goal, best = nil, math.huge
+        local endX = lungeEnd(b)
+        for _, sp in ipairs(s.safe) do
+            local d = math.abs(sp.x - endX)
+            if d < best then
+                goal, best = sp, d
+            end
+        end
+        local here = grounded and surfaceAt(cx, feet / T)
+        local there = surfaceAt(goal.x, goal.y / T)
+        if not here or here == there then
+            steerTo(t, goal.x - cx)
+            return
+        end
+        if here == "floor" then
+            local l = opts.ledges[there]
+            if there == "island" then
+                l = opts.ledges[goal.x < cx and 1 or 2]
+            end
+            local dx = (l.from + 0.5) * T - cx
+            steerTo(t, dx)
+            if math.abs(dx) <= 2 then
+                jump(frame, l.dir, 14, (l.x0 + l.x1 + 1) / 2 * T)
+            end
+        elseif here == "island" then
+            steerTo(t, goal.x - cx)
+        else
+            local l = opts.ledges[here]
+            if there == "island" then
+                local inner = l.dir > 0 and l.x1 or l.x0
+                local dx = (inner + 0.5) * T - cx
+                steerTo(t, dx)
+                if math.abs(dx) <= 2 then
+                    jump(frame, l.dir, 16, (isl.x0 + isl.x1 + 1) / 2 * T)
+                end
+            else
+                steerTo(t, goal.x - cx)
+            end
+        end
     end
 end
 

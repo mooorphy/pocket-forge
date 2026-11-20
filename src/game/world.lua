@@ -9,7 +9,13 @@
 -- dash, land, mote, checkpoint, stomp, defeat (dash hit), hurt, fall,
 -- respawn, goal, lost, crumble (a branch starts shaking), break (it
 -- falls), regrow (a branch or pod is back), podDrop, shatter (a pod hit
--- the floor or the creature).
+-- the floor or the creature), doorShut (the arena closes, the fight
+-- starts), bossCharge, bossWall (a charge or lunge ends), bossHit,
+-- bossPhase, bossLunge, bossDown (the last hit), then goal once it is gone.
+--
+-- A level with an arena (b.arena) ends with the shadow beast: the door
+-- shuts once the creature is fully inside, the camera locks on the arena,
+-- and the great lantern does nothing until the beast is down.
 local engineConfig = require("src.config")
 local config = require("src.game.config")
 local levels = require("src.game.levels")
@@ -17,6 +23,7 @@ local LB = require("src.game.platformer.level_builder")
 local Physics = require("src.game.platformer.physics")
 local Platforms = require("src.game.platformer.platforms")
 local Camera = require("src.game.platformer.camera")
+local Boss = require("src.game.boss")
 
 local floor, abs, min = math.floor, math.abs, math.min
 
@@ -30,7 +37,10 @@ end
 -- opts.checkpoint: start at that checkpoint (1-based); earlier ones count
 -- as reached. opts.at: start on the topmost floor of that tile column, or
 -- with opts.row on the first floor at or below that row (development:
--- scenes and `make run`); it does not move the respawn point.
+-- scenes and `make run`); it does not move the respawn point. opts.boss
+-- (1 or 2): start inside the arena with the fight on in that phase, with
+-- opts.hits hits of it already landed (development). opts.carry: { taken, time } from World:carry, kept by a
+-- retry from the arena entrance.
 function World.new(levelId, creatureId, opts)
     local creature = config.creatures[creatureId]
         or error(("unknown creature %q"):format(tostring(creatureId)))
@@ -45,6 +55,7 @@ function World.new(levelId, creatureId, opts)
         status = "running",
         hearts = config.hearts,
         invuln = 0,
+        freeze = 0, -- s left of a hit stop
         motes = 0,
         moteTotal = 0,
         defeated = 0,
@@ -82,6 +93,20 @@ function World.new(levelId, creatureId, opts)
             end
         end
     end
+    local carry = opts and opts.carry
+    if carry then
+        local taken, n = {}, 0
+        for _, i in ipairs(carry.taken) do
+            taken[i] = true
+        end
+        for _, e in ipairs(L.entities) do
+            if e.kind == "mote" then
+                n = n + 1
+                e.taken = taken[n] or false
+            end
+        end
+        self.motes, self.time = #carry.taken, carry.time
+    end
     local k = opts and opts.checkpoint or 0
     if k > 0 then
         local cp = L.checkpoints[k] or error(("level %s has no checkpoint %d"):format(levelId, k))
@@ -107,7 +132,106 @@ function World.new(levelId, creatureId, opts)
         self.player.x, self.player.y = at * L.T, ty * L.T - creature.h
         self:snapCamera()
     end
+    if opts and opts.boss then
+        local a = L.arena or error(("level %s has no arena"):format(levelId))
+        self.player.x, self.player.y = a.x0 * L.T, a.top * L.T - creature.h
+        self:startFight(opts.boss)
+        self.beast.hits = opts.hits or 0
+    end
     return self
+end
+
+-- What a retry from the arena entrance keeps: the motes taken (their
+-- order among the level's motes) and the time.
+function World:carry()
+    local taken, n = {}, 0
+    for _, e in ipairs(self.level.entities) do
+        if e.kind == "mote" then
+            n = n + 1
+            if e.taken then
+                taken[#taken + 1] = n
+            end
+        end
+    end
+    return { taken = taken, time = self.time }
+end
+
+-- Shuts the arena door, locks the camera on the arena and wakes the beast.
+function World:startFight(phase)
+    local L, a = self.level, self.level.arena
+    local T = L.T
+    for ty = a.top - a.doorRows, a.top - 1 do
+        L.grid[ty + 1][a.door + 1] = LB.GROUND
+    end
+    local w = (a.x1 - a.x0 + 1) * T
+    self.camera.lock = {
+        x = a.x0 * T - floor((engineConfig.VW - w) / 2),
+        y = (a.top + 1) * T - engineConfig.VH,
+    }
+    self.doorFrame = self.frame
+    local spots = {}
+    for group, list in pairs(a.spots or {}) do
+        spots[group] = {}
+        for i, s in ipairs(list) do
+            spots[group][i] = { x = (s[1] + 0.5) * T, y = s[2] * T }
+        end
+    end
+    self.beast = Boss.new(
+        { x0 = a.x0 * T, x1 = (a.x1 + 1) * T, floorY = a.top * T, spots = spots },
+        config.boss,
+        phase
+    )
+    if phase == 2 then
+        self.phaseFrame = self.frame
+    end
+    self:snapCamera()
+    self:emit("doorShut", a.door * T + T / 2, a.top * T)
+end
+
+-- The arena: shut the door behind the creature, step the beast, and its
+-- touch: a stomp or a dash on the open beast is a hit, touching it while
+-- it prowls, crouches or charges hurts.
+function World:updateArena(dt)
+    local a, p = self.level.arena, self.player
+    if not self.beast then
+        if p.x >= (a.x0 + 1) * self.level.T then
+            self:startFight(1)
+        end
+        return
+    end
+    local b, c = self.beast, config.boss
+    local event = Boss.update(b, c, p, dt)
+    if event then
+        self:emit(event, b.x + b.w / 2, b.y + b.h)
+        if event == "bossWall" then
+            self.wallFrame = self.frame
+        elseif event == "bossPhase" then
+            self.phaseFrame = self.frame
+        elseif event == "bossGone" then
+            -- The light is back: the great lantern lights itself.
+            self.beastDown, self.status = true, "won"
+            self:emit("goal", self.level.goal.x + self.level.goal.w / 2, self.level.goal.y)
+            return
+        end
+    end
+    if not overlap(p, b) then
+        return
+    end
+    local stomp = p.vy > 0 and p.y + p.h - b.y < config.stomp.window
+    if Boss.open(b) and (stomp or p.dashT > 0) then
+        local hit = Boss.hit(b, c)
+        self:emit(hit, b.x + b.w / 2, b.y + b.h / 2)
+        -- The world holds still for a moment: the hit lands.
+        self.hitFrame, self.freeze = self.frame, c.hitStop
+        if hit == "bossDown" then
+            self.downFrame, self.freeze = self.frame, c.downStop
+        end
+        if stomp then
+            p.vy, p.canDash = -config.stomp.bounce, true
+        end
+    elseif Boss.harmful(b) then
+        self:hurt(b.x + b.w / 2)
+    end
 end
 
 function World:emit(kind, x, y)
@@ -324,7 +448,8 @@ function World:updateLanterns()
             self:emit("checkpoint", cp.x + cp.w / 2, cp.y)
         end
     end
-    if overlap(p, L.goal) then
+    -- An arena's goal waits until the beast is down.
+    if overlap(p, L.goal) and not (L.arena and not self.beastDown) then
         self.status = "won"
         self:emit("goal", L.goal.x + L.goal.w / 2, L.goal.y)
     end
@@ -337,6 +462,10 @@ function World:step(input, dt)
         return
     end
     self.frame = self.frame + 1
+    if self.freeze > 0 then
+        self.freeze = self.freeze - dt
+        return
+    end
     self.time = self.time + dt
     self.invuln = math.max(0, self.invuln - dt)
 
@@ -356,6 +485,9 @@ function World:step(input, dt)
     self:updateThorns()
     if self.status == "running" then
         self:updateEntities(dt)
+    end
+    if self.status == "running" and self.level.arena then
+        self:updateArena(dt)
     end
     if self.status == "running" then
         self:updateLanterns()
@@ -377,7 +509,31 @@ function World:snapshot()
             pods[#pods + 1] = { x = e.x, y = floor(e.y), w = e.w, h = e.h, state = e.state }
         end
     end
+    local b, boss = self.beast, nil
+    if b then
+        boss = {
+            state = b.state,
+            x = floor(b.x),
+            y = floor(b.y),
+            w = b.w,
+            h = b.h,
+            dir = b.dir,
+            open = Boss.open(b),
+        }
+    end
+    local safe
+    if b and b.safe then
+        safe = {}
+        for i, s in ipairs(b.safe) do
+            safe[i] = { x = s.x, y = s.y }
+        end
+    end
     return {
+        arena = b ~= nil,
+        phase = b and b.phase,
+        hits = b and b.hits,
+        boss = boss,
+        safe = safe,
         frame = self.frame,
         status = self.status,
         level = self.levelId,

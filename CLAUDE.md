@@ -123,13 +123,22 @@ thorns, pits, crawlers, flutter-shades and falling thorn pods cost
 hearts. Glowing leaves move on a path and carry the fox; crumbling
 branches fall 0.4 s after a landing and regrow.
 
-Phase C state: no title or menus yet, the game starts straight in level 1
+Phase D state: no title or menus yet, the game starts straight in level 1
 (`src/game/levels/edge.lua`: two screens high, a main path on row 33 and
 an optional canopy on row 17, two lanterns, layout in the file header); A
-or Start restarts after the end. `make run OPTS="checkpoint=1"` starts at
+or Start restarts after the end (after a game over inside the boss arena
+at its entrance, motes and time kept). `make run OPTS="checkpoint=1"` starts at
 a checkpoint, `OPTS="at=147"` on the topmost floor of a tile column,
 `OPTS="at=84 row=30"` on the first floor at or below row 30 (the main path
-under the canopy), `OPTS="level=test"` in the development level
+under the canopy), `OPTS="level=roots"` in level 2 (Hollow Roots,
+`levels/roots.lua`: underground, carved from solid earth, main path down
+from row 14 to 38 and back up, two optional galleries, layout in the
+file header), `OPTS="level=grove"` in level 3 (Heart Grove,
+`levels/grove.lua`: three screens high, a climb, a crossing over trunk
+tops, two crown routes, a descent, the boss arena at the end;
+`OPTS="level=grove boss=1"` starts inside the arena with the fight on,
+`boss=2` in the dark phase, `hits=2` with hits already landed),
+`OPTS="level=test"` in the development level
 (`levels/test.lua`, mechanics lab for most sims), `OPTS="level=climb"` in
 the vertical development level (`levels/climb.lua`, 2.5 screens high, for
 the camera and the vertical backdrop).
@@ -145,12 +154,25 @@ the camera and the vertical backdrop).
 - `src/game/art/`: generated art as colour grids (palette roles, tiles,
   backdrop, glows, props and particles, creature and enemy poses via
   `pose.lua`, `sheet` for the one atlas). Pure.
+- `src/game/boss.lua`: the shadow beast's state machine (pure): phase 1
+  charges and dazes, phase 2 lunges out of the dark along
+  `config.boss.patterns`, each naming the arena's spot groups it misses
+  (`b.arena(..., spots)`; motes mark them, a unit test proves it). The
+  world creates it when the arena door (`L.arena`) shuts behind the fox,
+  locks the camera, decides what a touch means (`Boss.open`,
+  `Boss.harmful`), holds still on hits and wins the level once the beast
+  is gone; the view darkens the light map through the `DARK` ramp and
+  draws the fuse line along the coming lunge's path, the glint, the
+  lunge and the dissolve over the darkness.
 - `src/game/world.lua`: Lumen's rules; `anim.lua`: the creature's frame
   from physics and events, `fx.lua`: event particles with their own seeded
   RNG, both updated in `step` (pure); `ambient.lua`: fireflies, spores
   and falling leaves as a pure function of frame and camera (own seed);
-  `view.lua`: drawing from the atlas (one static tile batch per level)
-  and the light map (a canvas of the palette's `night` with LAMP/COLD/GLADE pools
+  `view.lua`: drawing from the atlas (static tile batches in 64-column
+  chunks, only the visible ones drawn), a level's `look` (backdrop theme
+  `forest` or `roots`, night colour, falling leaves, `lightEarth` for
+  the lighter cave ground tiles)
+  and the light map (a canvas of the look's night with LAMP/COLD/GLADE pools
   drawn in "lighten", multiplied over the scene before the HUD; pools in
   `art/light.lua`, radii in `config.light`); `check.lua`: every
   level passes the level check; `config.lua`: creatures are data (a list
@@ -161,11 +183,18 @@ the camera and the vertical backdrop).
   ranges and stomps; `bots.ride` (leaves), `bots.waitPods`,
   `bots.pitShade` and `bots.waitThen` cover the challenge entities
   (snapshot `plats`, `pods`); `bots.chain` runs bots one after another
-  (level 1's sims `edge_main_a/b/c` and `edge_canopy_a/b`).
+  (level 1's sims `edge_main_a/b/c` and `edge_canopy_a/b`, level 2's
+  `roots_main_a/b/c` and `roots_gallery_a/b`); `bots.tunnelDash` dashes
+  through an enemy in a tunnel, `bots.ride` ducks with `duck`;
+  `bots.bossLedge` (phase 1 from a ledge) and `bots.bossDark` (phase 2
+  from the safe spots) fight the beast, the arena's layout for them is in
+  `tests/sim/lib/arena.lua` (`boss_full` runs the whole fight).
   The test level's lanterns 5 to 9 are the challenge lab: leaf ferry and
   lift, crumbling bridge, pods, enemy combos, low-shade corridor.
   `make game-check` proves reachability on a graph of simulated moves
   (`platformer/reach_graph.lua`): goal, checkpoints, every mote, no dead
   ends, `b.cache` regions only with the dash. Moves are sampled, so a
   mote it calls unreachable may still be reachable by hand: move it or
-  prove it with a sim.
+  prove it with a sim. It takes about 0.7 s for four levels: targets are
+  indexed by column, `tools/game_check.lua` raises LuaJIT's trace limits,
+  the no-dash cache graph only simulates moves near caches.

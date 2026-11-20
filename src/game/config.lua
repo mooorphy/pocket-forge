@@ -111,6 +111,52 @@ config.pod = {
     grow = 0.4, -- s it takes to grow back; harmless meanwhile
 }
 
+-- The shadow beast (src/game/boss.lua), fought in a level's arena. Phase
+-- 1: it prowls towards the creature, crouches, charges to the wall and
+-- stands dazed with its core open; a stomp or a dash then is a hit. After
+-- a daze it backs off before it prowls again.
+config.boss = {
+    w = 20,
+    h = 20,
+    hover = 2, -- px above the floor while it floats; dazed it sits on it
+    hitStop = 0.1, -- s the world holds still after a hit
+    wake = 1.0, -- s after the door shuts before it moves
+    prowl = 30, -- px/s towards the creature
+    prowlTime = 1.6, -- s at most before it crouches
+    prowlStop = 36, -- px across from the creature where it crouches
+    crouch = 0.6, -- s of warning before a charge
+    charge = 150, -- px/s
+    chargeUp = 20, -- px/s faster per hit
+    daze = 1.5, -- s open after hitting the wall
+    flinch = 0.5, -- s after a hit, no further hits
+    retreat = 1.0, -- s backing off after a daze or a flinch
+    retreatSpeed = 40,
+    hits = 3, -- per phase
+    roar = 2.0, -- s between the phases
+    -- Phase 2: hidden in the dark, safe spots shown, eyes glint where it
+    -- will come from, a lunge along the pattern's path, then it sits open.
+    dark = 0.8, -- s hidden, the safe spots already showing, before the glint
+    glint = 1.4,
+    lunge = 200, -- px/s
+    open = 1.6,
+    highLift = 26, -- px between the floor and the beast's bottom in a high sweep
+    diveFrom = 150, -- px above the floor a dive starts
+    down = 2.0, -- s of dissolving after the last hit, then the level is won
+    downStop = 0.3, -- s the world holds still on the last hit
+    -- The lunges in order (then again): low sweeps along the floor, high
+    -- sweeps at ledge height, a dive through the arena's middle. `from`:
+    -- the wall it comes from (-1 left, 1 right). `safe`: the arena's spot
+    -- groups (b.arena) that the lunge misses; motes mark them.
+    patterns = {
+        { kind = "low", from = -1, safe = { "ledge", "island" } },
+        { kind = "high", from = 1, safe = { "floor", "island" } },
+        { kind = "dive", safe = { "ledge", "floor" } },
+        { kind = "low", from = 1, safe = { "ledge", "island" } },
+        { kind = "high", from = -1, safe = { "floor", "island" } },
+        { kind = "dive", safe = { "ledge", "floor" } },
+    },
+}
+
 -- Vertical values are screen rows of the creature's feet (the view is 160
 -- px high, the HUD covers the top 12).
 config.camera = {
@@ -150,11 +196,13 @@ config.anim = {
 -- Event particles (visual only; src/game/fx.lua). Speeds in px/s, life in
 -- s; gravity pulls down (negative floats up).
 config.fx = {
-    max = 48, -- preallocated particles
+    max = 128, -- preallocated particles
     seed = 7, -- the effects' own RNG, never the game's
     spark = { count = 6, speed = 45, life = 0.35, gravity = 0 }, -- mote taken
     puff = { count = 8, speed = 32, life = 0.45, gravity = -25 }, -- enemy defeated
     dust = { count = 3, speed = 22, life = 0.25, gravity = 0 }, -- landing
+    shock = { count = 8, speed = 50, life = 0.35, gravity = 60 }, -- the beast hits a wall
+    wisp = { count = 16, speed = 70, life = 0.7, gravity = -50 }, -- shadow torn off the beast
 }
 
 -- Atmosphere (visual only; src/game/view.lua, art/light.lua,
@@ -170,6 +218,9 @@ config.light = {
         firefly = { r = 12, ramp = "GLADE" },
         leaf = { r = 20, ramp = "GLADE" },
         creature = { r = 30, ramp = "COLD" },
+        core = { r = 18, ramp = "LAMP" }, -- the dazed beast's open core
+        safe = { r = 22, ramp = "LAMP" }, -- a mote marking a safe spot in the dark
+        creatureDark = { r = 20, ramp = "COLD" }, -- the creature's light in the dark
     },
     seam = 2, -- px of dither between two bands
 }

@@ -123,6 +123,18 @@ local function leadingTo(g, into)
     return seen
 end
 
+-- Columns a move without the ability must start in to matter for a cache:
+-- every cache with CACHE_REACH tiles around it (farther than any jump).
+local CACHE_REACH = 32
+
+local function cacheWindow(caches)
+    local x0, x1 = math.huge, -math.huge
+    for _, r in ipairs(caches) do
+        x0, x1 = math.min(x0, r.x0 - CACHE_REACH), math.max(x1, r.x1 + CACHE_REACH)
+    end
+    return { x0, x1 }
+end
+
 local function graphProblems(L, c, opts, out)
     local T = L.T
     local function problem(tx, ty, reason, ...)
@@ -208,7 +220,15 @@ local function graphProblems(L, c, opts, out)
                 outside[#outside + 1] = id
             end
             plain = plain
-                or Graph.build(L, { w = c.w, h = c.h, phys = physics(c.phys, 1, false) }, gopts)
+                or Graph.build(L, {
+                    w = c.w,
+                    h = c.h,
+                    phys = physics(c.phys, 1, false),
+                }, {
+                    targets = targets,
+                    hazardBox = opts.hazardBox,
+                    window = cacheWindow(L.caches),
+                })
             local function hits(seg)
                 for _, i in ipairs(inside) do
                     if seg.touches[i] then

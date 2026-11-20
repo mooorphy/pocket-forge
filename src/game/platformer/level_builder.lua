@@ -81,6 +81,10 @@ function LevelBuilder.build(def, opts)
             end
         end
     end
+    -- Clears a rectangle to air: caves start solid and get carved out.
+    function b.carve(x0, x1, y0, y1)
+        b.block(x0, x1, y0, y1, LevelBuilder.AIR)
+    end
     function b.hazard(x0, x1, y)
         for x = x0, x1 do
             set(x, y, LevelBuilder.HAZARD)

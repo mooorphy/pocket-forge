@@ -11,6 +11,8 @@ local levels = {}
 -- run.
 levels.list = {
     require("src.game.levels.edge"),
+    require("src.game.levels.roots"),
+    require("src.game.levels.grove"),
     require("src.game.levels.test"),
     require("src.game.levels.climb"),
 }

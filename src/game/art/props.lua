@@ -82,6 +82,59 @@ local function heart(full)
     end)
 end
 
+-- The arena door: a bramble wall 8 x 24 that grows up from the floor in
+-- `step` thirds (1 to 3) when the fight starts: three twisting vines with
+-- a lit left edge, cross strands, magenta-tipped thorns.
+props.GATE_H = 24
+
+local function gate(step)
+    local H = props.GATE_H
+    local g = Grid.new(8, H)
+    for y = H - step * 8, H - 1 do
+        for i, x0 in ipairs({ 1, 3.5, 6 }) do
+            local x = math.floor(x0 + math.sin(y / 3 + i * 2) * 1.2 + 0.5)
+            Grid.set(g, x, y, P.bark2)
+            Grid.set(g, x - 1, y, P.bark3)
+        end
+        if y % 5 == 0 then
+            for x = 0, 7 do
+                Grid.set(g, x, y, P.bark1)
+            end
+        end
+        if y % 4 == 1 then
+            local side = (y % 8 == 1) and 0 or 7
+            Grid.set(g, side, y, P.hazard3)
+            Grid.set(g, side, y - 1, P.eye)
+        end
+    end
+    return g
+end
+
+-- The fuse along a coming lunge's path: a dim dot not yet reached, a lit
+-- dot, and the spark at the head.
+local function fuse(kind)
+    if kind == "dim" then
+        local g = Grid.new(1, 1)
+        Grid.set(g, 0, 0, P.hazard3)
+        return g
+    elseif kind == "lit" then
+        local g = Grid.new(2, 2)
+        for y = 0, 1 do
+            for x = 0, 1 do
+                Grid.set(g, x, y, P.eye)
+            end
+        end
+        return g
+    end
+    local g = Grid.new(3, 3)
+    Grid.set(g, 1, 0, P.eye)
+    Grid.set(g, 0, 1, P.eye)
+    Grid.set(g, 2, 1, P.eye)
+    Grid.set(g, 1, 2, P.eye)
+    Grid.set(g, 1, 1, P.text)
+    return g
+end
+
 -- Particle sprites for src/game/fx.lua, two sizes per kind (big while
 -- young, small when fading): spark (mote taken), puff (enemy defeated),
 -- dust (landing). Plain pixels, no outline.
@@ -90,6 +143,8 @@ local function particle(kind, size)
         spark = { P.light3, P.light4 },
         puff = { P.hazard2, P.hazard3 },
         dust = { P.soil3, P.soil4 },
+        shock = { P.hazard3, P.hazard4 },
+        wisp = { P.hazard3, P.eye },
     }
     local edge, core = tones[kind][1], tones[kind][2]
     local g = Grid.new(size, size)
@@ -121,6 +176,16 @@ function props.entries()
         { name = "great_on_2", grid = great(2) },
         { name = "heart_full", grid = heart(true) },
         { name = "heart_empty", grid = heart(false) },
+        { name = "gate_1", grid = gate(1) },
+        { name = "gate_2", grid = gate(2) },
+        { name = "gate_3", grid = gate(3) },
+        { name = "shock_1", grid = particle("shock", 3) },
+        { name = "shock_2", grid = particle("shock", 1) },
+        { name = "fuse_dim", grid = fuse("dim") },
+        { name = "fuse_lit", grid = fuse("lit") },
+        { name = "fuse_head", grid = fuse("head") },
+        { name = "wisp_1", grid = particle("wisp", 3) },
+        { name = "wisp_2", grid = particle("wisp", 1) },
     }
 end
 

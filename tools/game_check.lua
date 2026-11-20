@@ -4,6 +4,13 @@
 -- problem. Run from the repo root: `make game-check`.
 package.path = "./?.lua;./?/init.lua;" .. package.path
 
+-- Simulating thousands of moves makes many side traces; with LuaJIT's
+-- default limits it flushes and recompiles them over and over, which made
+-- the checks 3 to 5 times slower.
+if jit then
+    jit.opt.start("maxtrace=8000", "maxside=500", "maxmcode=8192")
+end
+
 local PATH = "src/game/check.lua"
 
 local f = io.open(PATH)

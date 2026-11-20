@@ -21,12 +21,14 @@ tiles.MAX_DEPTH = 3 -- tiles this many rows below the surface or deeper look ali
 tiles.DECO = { "tuft", "tuft2", "fern", "shroom", "pebble" }
 tiles.HANGING = { "roots", "roots2" }
 
--- open: mask of open sides; depth: rows below the surface (0 with TOP).
-function tiles.groundName(open, depth, variant)
-    return ("ground_%d_%d_%d"):format(open, depth, variant)
+-- open: mask of open sides; depth: rows below the surface (0 with TOP);
+-- light: the lighter earth for caves, where ceilings and walls must stand
+-- out from a dark back wall.
+function tiles.groundName(open, depth, variant, light)
+    return ("ground_%d_%d_%d%s"):format(open, depth, variant, light and "_light" or "")
 end
 
-local function ground(open, depth, variant)
+local function ground(open, depth, variant, light)
     local g = Grid.new(T, T)
     local top, left = band(open, tiles.TOP) > 0, band(open, tiles.LEFT) > 0
     local right, bottom = band(open, tiles.RIGHT) > 0, band(open, tiles.BOTTOM) > 0
@@ -47,6 +49,9 @@ local function ground(open, depth, variant)
             end
             if D.on(lx + 2, wy + 1, (below - 16) / 14) then
                 col = P.shift(col, -1)
+            end
+            if light then
+                col = P.shift(col, 1)
             end
             if top then
                 local drip = 3 + floor(D.hash(wx, 97) * 3)
@@ -234,6 +239,7 @@ function tiles.entries()
         for depth = top and 0 or 1, top and 0 or tiles.MAX_DEPTH do
             for v = 1, tiles.VARIANTS do
                 add(tiles.groundName(open, depth, v), ground(open, depth, v))
+                add(tiles.groundName(open, depth, v, true), ground(open, depth, v, true))
             end
         end
     end

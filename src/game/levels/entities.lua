@@ -2,8 +2,17 @@
 -- level_builder.lua). Coordinates in tiles; `top` is the floor row.
 local config = require("src.game.config")
 
-return function(b)
+return function(b, L)
     local T = config.T
+
+    -- The boss arena: inside columns x0..x1 over floor row `top`, entered
+    -- through the door in column `door` (the three rows above the floor).
+    -- The world shuts the door once the creature is fully inside. spots:
+    -- groups of { tx, row } floors (ledge, island, floor) that the beast's
+    -- lunges name as safe (config.boss.patterns).
+    function b.arena(x0, x1, top, door, spots)
+        L.arena = { x0 = x0, x1 = x1, top = top, door = door, doorRows = 3, spots = spots }
+    end
 
     -- Light mote centred in tile (tx, ty).
     function b.mote(tx, ty)

@@ -29,6 +29,16 @@ return Palette.build({
         near2 = "#111727",
         near3 = "#1A2236",
 
+        -- Caves: the back wall and far stalagmites (CAVE), the root cords
+        -- (ROOT); the near layer shares NEAR.
+        cave1 = "#08070E",
+        cave2 = "#0D0B16",
+        cave3 = "#141020",
+        cave4 = "#1E182E",
+        root1 = "#150F1C",
+        root2 = "#201729",
+        root3 = "#2E2139",
+
         soil1 = "#130E1B",
         soil2 = "#1E1529",
         soil3 = "#2B1F37",
@@ -81,6 +91,12 @@ return Palette.build({
         -- the night's darkness, then pools that lift it. Every channel of
         -- a pool stays at or above `night`, so pools only ever brighten.
         night = "#736E9E",
+        nightCave = "#625D8C", -- darker underground, so every light counts
+        -- The beast swallows the light: the night steps down to the abyss.
+        dark1 = "#56527E",
+        dark2 = "#3C395C",
+        dark3 = "#25233B",
+        abyss = "#141224",
         lamp1 = "#A898AE",
         lamp2 = "#DCC6C4",
         lamp3 = "#FFF4E6",
@@ -95,6 +111,8 @@ return Palette.build({
         FAR = { "far1", "far2", "far3" },
         MID = { "mid1", "mid2", "mid3" },
         NEAR = { "near1", "near2", "near3" },
+        CAVE = { "cave1", "cave2", "cave3", "cave4" },
+        ROOT = { "root1", "root2", "root3" },
         SOIL = { "soil1", "soil2", "soil3", "soil4" },
         MOSS = { "moss1", "moss2", "moss3", "moss4" },
         BARK = { "bark1", "bark2", "bark3", "bark4" },
@@ -108,6 +126,7 @@ return Palette.build({
         LAMP = { "lamp1", "lamp2", "lamp3" }, -- warm pools: lanterns, motes
         COLD = { "cold1", "cold2", "cold3" }, -- the creature's pool
         GLADE = { "glade1", "glade2" }, -- fireflies, glowing leaves
+        DARK = { "dark1", "dark2", "dark3", "abyss" }, -- the night swallowed
     },
     ui = {
         frame = "FRAME",

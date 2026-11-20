@@ -385,6 +385,24 @@ describe("level check", function()
         assert.are.equal("", reasons(L))
     end)
 
+    it("finds collectibles touched in the air, across tile columns", function()
+        -- Motes over a 4-tile pit, each straddling two columns: one on the
+        -- jump arc, one far above it.
+        local function level(row)
+            return build(30, 12, function(b)
+                b.ground(0, 9, 10)
+                b.ground(14, 29, 10)
+                b.start(1, 10)
+                b.checkpoint(16, 10)
+                b.goal(26, 10)
+                b.entity("mote", 11 * T + 5, row * T, 5, 5, { collect = true })
+            end)
+        end
+        local small = { creatures[1] }
+        assert.are.equal("", reasons(level(7), small))
+        assert.matches("small: mote not reachable", reasons(level(1), small), 1, true)
+    end)
+
     it("lists every structural problem", function()
         local L = build(60, 10, function(b)
             b.ground(0, 9, 8)

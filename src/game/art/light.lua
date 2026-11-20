@@ -72,7 +72,18 @@ end
 function light.entries()
     local list = {}
     local pools = config.light.pools
-    for _, kind in ipairs({ "lantern", "great", "ember", "mote", "firefly", "leaf", "creature" }) do
+    for _, kind in ipairs({
+        "lantern",
+        "great",
+        "ember",
+        "mote",
+        "firefly",
+        "leaf",
+        "creature",
+        "core",
+        "safe",
+        "creatureDark",
+    }) do
         local p = pools[kind]
         list[#list + 1] = { name = light.name(kind), grid = pool(p.r, P[p.ramp]) }
     end
