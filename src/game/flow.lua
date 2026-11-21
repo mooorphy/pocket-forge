@@ -18,6 +18,7 @@ local Anim = require("src.game.anim")
 local Fx = require("src.game.fx")
 local Run = require("src.game.run")
 local Records = require("src.game.records")
+local Prologue = require("src.game.prologue")
 local Volume = require("src.core.volume")
 
 local floor = math.floor
@@ -30,6 +31,8 @@ Flow.__index = Flow
 
 Flow.PAUSE = { "resume", "sound", "restart", "credits", "title" }
 Flow.OVER = { "retry", "title" }
+-- One chime per logo letter as it lights on the title, rising.
+Flow.LOGO_SOUNDS = { "logo1", "logo2", "logo3", "logo4", "logo5" }
 
 -- Scenes that show a level's world (the snapshot is the world's).
 local IN_LEVEL = { level = true, pause = true, win = true, over = true }
@@ -147,7 +150,7 @@ end
 
 function Flow:showCard()
     self:setScene("card")
-    self.world, self.anim, self.fx = nil, nil, nil
+    self.world, self.anim, self.fx, self.prologue = nil, nil, nil, nil
     self:music("forest", ambienceOf(self:runLevel()))
 end
 
@@ -232,15 +235,117 @@ end
 
 local scenes = {}
 
+-- How many logo letters are lit `sceneFrame` frames into the title.
+function Flow.logoLit(sceneFrame)
+    local c = F.logo
+    if sceneFrame < c.start then
+        return 0
+    end
+    return math.min(#Flow.LOGO_SOUNDS, 1 + floor((sceneFrame - c.start) / c.step))
+end
+
 function scenes.title(self, input, live)
     self.world:demoStep(DT)
     self:panTitle()
+    local lit = Flow.logoLit(self.sceneFrame)
+    if lit > Flow.logoLit(self.sceneFrame - 1) then
+        self:sound(Flow.LOGO_SOUNDS[lit])
+    end
     if live and (input:pressed("confirm") or input:pressed("pause")) then
         self:sound("menuConfirm")
         self:go(function(s)
             s.run = Run.new(levels.run, 1, true)
-            s:showCard()
+            s:startPrologue()
         end)
+    end
+end
+
+-- Level 1's world for the prologue: the camera on lantern 1 (light,
+-- shadow) or the start (ember, call); lanterns lit only in the light;
+-- every mote back for the light and the call, all gone in the ember. The
+-- fox stands at the start.
+function Flow:preparePanel()
+    local p, w = self.prologue, self.world
+    local onLantern = p.kind == "light" or p.kind == "shadow"
+    local lock = self.titleLock
+    lock.x, lock.y = onLantern and F.prologue.lanternX or 0, w.levelH - VH
+    w.camera.lock = lock
+    w.camera.x, w.camera.y = lock.x, lock.y
+    for _, cp in ipairs(w.level.checkpoints) do
+        cp.active = onLantern
+    end
+    for _, e in ipairs(w.level.entities) do
+        if e.kind == "mote" then
+            e.taken = p.kind == "ember"
+        end
+    end
+    w.player.x = p.kind == "ember" and F.prologue.emberX or w.spawn.x
+    p.beastX = lock.x + VW + 24
+end
+
+function Flow:startPrologue()
+    self:setScene("prologue")
+    self.prologue = Prologue.new()
+    self.world = World.new(levels.run[1], config.defaultCreature, {})
+    self:preparePanel()
+    self:music("tale", F.ambience)
+end
+
+-- The beast drifts in from the right; motes and lanterns it passes go out.
+function Flow:swallow()
+    local p, w = self.prologue, self.world
+    p.beastX = p.beastX - F.prologue.beastSpeed * DT
+    for _, cp in ipairs(w.level.checkpoints) do
+        if cp.active and cp.x > p.beastX then
+            cp.active = false
+        end
+    end
+    for _, e in ipairs(w.level.entities) do
+        if e.kind == "mote" and not e.taken and e.x > p.beastX then
+            e.taken = true
+        end
+    end
+end
+
+function Flow:nextPanel()
+    if self.prologue:last() then
+        self:go(Flow.showCard)
+    else
+        self:go(function(s)
+            s.prologue:start(s.prologue.panel + 1)
+            s:preparePanel()
+        end)
+    end
+end
+
+function scenes.prologue(self, input, live)
+    local p = self.prologue
+    self.world:demoStep(DT)
+    if p:step() then
+        self:sound("typeTick")
+    end
+    if p.kind == "shadow" then
+        if p.t == 1 then
+            self:sound("bossPhase")
+        end
+        self:swallow()
+    elseif p.kind == "ember" and p.t == F.prologue.wakeAt then
+        self:sound("wake")
+    end
+    if not live then
+        return
+    end
+    if input:pressed("pause") then
+        self:sound("menuConfirm")
+        self:go(Flow.showCard)
+    elseif input:pressed("confirm") then
+        if p:typedAll() then
+            self:nextPanel()
+        else
+            p:finishTyping()
+        end
+    elseif p:over() then
+        self:nextPanel()
     end
 end
 
@@ -460,6 +565,9 @@ function Flow:snapshot()
         s = { status = "running" }
     end
     s.frame, s.scene = self.frame, self.scene
+    if self.scene == "prologue" then
+        s.panel = self.prologue.panel
+    end
     if self.run then
         local frames, motes = self.run:totals(self:current())
         s.run = { index = self.run.index, frames = frames, motes = motes }

@@ -166,6 +166,27 @@ local function pressAt(f, before)
     end
 end
 
+-- The prologue's panel n, `after` frames once it takes input: A on the
+-- title, then per earlier panel A to finish its text and A to move on
+-- (each A waits out the fade before it).
+local PROLOGUE_START = 2 + 2 * 15
+local PANEL_SKIP = 12 + 2 * 15
+
+local function prologueScene(name, n, after)
+    return {
+        name = name,
+        frames = PROLOGUE_START + (n - 1) * PANEL_SKIP + after,
+        input = function(t)
+            t.press("confirm", 2)
+            for i = 1, n - 1 do
+                local f = PROLOGUE_START + (i - 1) * PANEL_SKIP
+                t.press("confirm", f + 2)
+                t.press("confirm", f + 8)
+            end
+        end,
+    }
+end
+
 -- Opens pause at frame 5 and moves the focus down n items.
 local function pauseDown(n, after)
     return function(t)
@@ -226,9 +247,24 @@ end
 
 Game.scenes = {
     { name = "title", frames = 1 },
+    { name = "title_reveal", frames = 52 },
+    { name = "title_logo", frames = 120 },
+    prologueScene("prologue_light", 1, 110),
+    prologueScene("prologue_shadow", 2, 120),
+    prologueScene("prologue_dark", 2, 260),
+    prologueScene("prologue_ember", 3, 80),
+    prologueScene("prologue_wake", 3, 200),
+    prologueScene("prologue_call", 4, 150),
     { name = "title_pan", frames = 900 },
     { name = "fade_mid", frames = 11, input = pressAt(2) },
-    { name = "card_edge", frames = 40, input = pressAt(2) },
+    {
+        name = "card_edge",
+        frames = PROLOGUE_START + 40,
+        input = function(t)
+            t.press("confirm", 2)
+            t.press("pause", PROLOGUE_START + 2)
+        end,
+    },
     {
         name = "card_roots",
         opts = edge(324),
@@ -506,6 +542,21 @@ Game.scenes = {
 Game.bench = {
     -- The title: level 1 in its demo step, the slow pan, the logo.
     { name = "title", frames = 600, opts = {} },
+    -- The prologue's light and shadow panels: level 1 under a changing
+    -- night, the beast drifting in, the text band.
+    {
+        name = "prologue",
+        frames = 600,
+        opts = {},
+        drive = function(inst, frame)
+            if frame == 1 then
+                inst.flow:startPrologue()
+            elseif frame == 150 then
+                inst.flow.prologue:start(2)
+                inst.flow:preparePanel()
+            end
+        end,
+    },
     sweep("edge_sweep", "edge"),
     sweep("roots_sweep", "roots"),
     sweep("grove_sweep", "grove"),

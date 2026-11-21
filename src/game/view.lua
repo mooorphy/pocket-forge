@@ -587,7 +587,7 @@ local function drawLightMap(lg, world, look, camX, camY, opts)
     local L, pools = world.level, light
     local screen = lg.getCanvas()
     lg.setCanvas(lightCanvas)
-    local night = nightOf(world, look)
+    local night = opts.night or nightOf(world, look)
     lg.clear(night[1], night[2], night[3], 1)
     lg.setBlendMode("lighten", "premultiplied")
     lg.push()
@@ -631,7 +631,7 @@ local function drawLightMap(lg, world, look, camX, camY, opts)
     if opts.player ~= false then
         local p = world.player
         local dark = b and b.phase == 2 and b.state ~= "down" and b.state ~= "gone"
-        local own = dark and "creatureDark" or "creature"
+        local own = opts.creaturePool or (dark and "creatureDark" or "creature")
         centred(lg, pools.name(own), floor(p.x) + p.w / 2, floor(p.y) + p.h / 2)
     end
     lg.pop()
@@ -692,8 +692,14 @@ local function drawHud(lg, world)
 end
 
 -- An atlas piece at x, y (top left) or centred on cx, cy, for the screens.
-function view.sprite(name, x, y)
-    quad(love.graphics, name, x, y)
+function view.sprite(name, x, y, flip)
+    quad(love.graphics, name, x, y, flip)
+end
+
+-- A sprite anchored by its feet pixel on a w x h box at x, y, facing
+-- right (1) or left (-1), as the world's creatures are drawn.
+function view.anchored(name, feet, x, y, w, h, facing)
+    anchored(love.graphics, name, feet, x, y, w, h, facing)
 end
 
 function view.centred(name, cx, cy)
@@ -704,7 +710,8 @@ local DRAW_ALL = {}
 
 -- opts (optional): hud = false leaves the HUD out, player = false the
 -- creature and its light (the title), pools = { { kind, x, y } } adds
--- light pools at screen positions.
+-- light pools at screen positions, night (rgb) replaces the light map's
+-- night, creaturePool names the creature's light pool (the prologue).
 function view.draw(world, anim, effects, opts)
     opts = opts or DRAW_ALL
     local lg = love.graphics

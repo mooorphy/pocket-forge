@@ -10,6 +10,9 @@ local levels = require("src.game.levels")
 local Flow = require("src.game.flow")
 local Volume = require("src.core.volume")
 local view = require("src.game.view")
+local logoArt = require("src.game.art.logo")
+local creatures = require("src.game.art.creatures")
+local beastArt = require("src.game.art.beast")
 local ui = require("src.engine.ui.widgets")
 local fade = require("src.engine.ui.fade")
 
@@ -51,15 +54,56 @@ local function statRow(x, w, y, label, value, isNew)
     end
 end
 
+local LOGO_W = logoArt.wordWidth()
+local LOGO_X = floor((VW - LOGO_W) / 2)
+-- Directions sparkles fly in when a letter lights.
+local SPARKS = { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 }, { 0, -1.4 }, { 0, 1.4 } }
+local FOX_FEET = creatures.feet("fox")
+local FOX_IDLE = creatures.count("fox", "idle")
+
+-- The wordmark with its top left at x, top: the first `lit` letters in
+-- gold, the rest dark iron; the glow grows with the lit letters and
+-- breathes; a mote bobs over the U, the fox sits on the N; a letter that
+-- just lit (`since`: frames since the reveal started) throws sparkles.
+local function drawLogo(x, top, lit, frame, since)
+    local lg = love.graphics
+    if lit > 0 then
+        local k = lit / #logoArt.WORD
+        lg.setColor(1, 1, 1, (0.18 + 0.05 * math.sin(frame / 40)) * k)
+        view.centred("logo_glow", x + LOGO_W / 2, top + logoArt.SPRITE_H / 2)
+        lg.setColor(1, 1, 1)
+    end
+    local centres, lx = {}, x
+    for i, ch in ipairs(logoArt.WORD) do
+        view.sprite(logoArt.name(ch, i <= lit), lx, top)
+        centres[i] = lx + floor(logoArt.width(ch) / 2)
+        lx = lx + logoArt.width(ch) + logoArt.GAP
+    end
+    if lit >= 2 then
+        local bob = floor(math.sin(frame / 14) * 1.5 + 0.5)
+        local twinkle = floor(frame / 20) % 4 == 0 and 2 or 1
+        view.centred("mote_" .. twinkle, centres[2], top - 7 + bob)
+    end
+    local fox = creatures.name("fox", "idle", floor(frame / 24) % FOX_IDLE + 1)
+    view.sprite(fox, centres[5] - FOX_FEET.x, top - FOX_FEET.y)
+    local c = F.logo
+    for i = 1, lit do
+        local t = since - (c.start + (i - 1) * c.step)
+        if t >= 0 and t < c.sparkle then
+            local r = 4 + t * 0.9
+            local name = t < c.sparkle / 2 and "spark_1" or "spark_2"
+            for _, d in ipairs(SPARKS) do
+                view.centred(name, centres[i] + d[1] * r, top + 11 + d[2] * r * 0.7)
+            end
+        end
+    end
+end
+
 local function drawTitle(flow)
     view.draw(flow.world, nil, nil, TITLE_VIEW)
-    shadowed(
-        strings.title,
-        36 - ui.BIG_CAP_OFFSET - floor(ui.BIG_CAP_HEIGHT / 2),
-        P.ui.accent,
-        "big"
-    )
-    if blink(flow, 30) then
+    local lit = Flow.logoLit(flow.sceneFrame)
+    drawLogo(LOGO_X, 18, lit, flow.frame, flow.sceneFrame)
+    if lit == #logoArt.WORD and blink(flow, 30) then
         shadowed(strings.pressA, 62 - ui.CAP_OFFSET, P.ui.text)
     end
     local best = flow.records:best("run")
@@ -167,11 +211,71 @@ local function drawFinal(flow)
     end
 end
 
-local function drawCredits()
+-- The prologue's nights: the light panel bright, the shadow panel
+-- stepping down to the abyss as the beast comes in, the ember in the
+-- abyss, the call under the normal night.
+local SHADOW_NIGHTS = { "lamp2", "lamp1", "night", "dark1", "dark2", "dark3", "abyss" }
+local PANEL_NIGHT = { light = "lamp2", ember = "abyss", call = "night" }
+local PROLOGUE_VIEW = { hud = false }
+local foxPose = {
+    anim = "idle",
+    frame = 1,
+    ghost = function()
+        return nil
+    end,
+}
+local MAIN_FLOOR_ROW = 33 -- level 1's main path, where the beast floats
+
+local function prologueNight(p, camX)
+    if p.kind ~= "shadow" then
+        return P[PANEL_NIGHT[p.kind]]
+    end
+    local travelled = camX + VW + 24 - p.beastX
+    local k = math.max(0, math.min(1, travelled / (VW - 40)))
+    return P[SHADOW_NIGHTS[1 + floor(k * (#SHADOW_NIGHTS - 1) + 0.5)]]
+end
+
+local function drawPrologue(flow)
+    local p, w = flow.prologue, flow.world
+    local camX, camY = w.camera.x, w.camera.y
+    local asleep = p.kind == "ember" and p.t < F.prologue.wakeAt
+    foxPose.anim = asleep and "crouch" or "idle"
+    foxPose.frame = asleep and 1 or floor(flow.frame / 24) % FOX_IDLE + 1
+    local o = PROLOGUE_VIEW
+    o.player = p.kind == "ember" or p.kind == "call"
+    o.night = prologueNight(p, camX)
+    o.creaturePool = asleep and "creatureDark" or nil
+    view.draw(w, foxPose, nil, o)
+    if p.kind == "shadow" then
+        local b = config.boss
+        local k = floor(flow.frame / 8) % beastArt.count("float") + 1
+        local y = MAIN_FLOOR_ROW * config.T - b.h - b.hover - camY
+        view.anchored(
+            beastArt.name("float", k),
+            beastArt.FEET,
+            p.beastX - b.w / 2 - camX,
+            y,
+            b.w,
+            b.h,
+            -1
+        )
+    end
+    ui.fill(0, VH - 38, VW, 38, P.ui.ink, 0.7)
+    local left = p.typed
+    for i, line in ipairs(p:lines()) do
+        local shown = line:sub(1, math.max(0, math.min(#line, left)))
+        left = left - #line
+        local x = CX - floor(ui.width(line) / 2)
+        ui.text(shown, x, VH - 31 + (i - 1) * 12 - ui.CAP_OFFSET, P.ui.text)
+    end
+    ui.text(strings.skip, VW - 4 - ui.width(strings.skip), 3 - ui.CAP_OFFSET + 2, P.ui.dim)
+end
+
+local function drawCredits(flow)
     love.graphics.clear(P.ink)
-    ui.centered(strings.title, 18 - ui.BIG_CAP_OFFSET, P.ui.accent, "big")
+    drawLogo(LOGO_X, 12, #logoArt.WORD, flow.frame, math.huge)
     for i, line in ipairs(strings.creditLines) do
-        ui.centered(line, 44 + (i - 1) * 10 - ui.CAP_OFFSET, P.ui.text)
+        ui.centered(line, 50 + (i - 1) * 10 - ui.CAP_OFFSET, P.ui.text)
     end
     ui.centered(strings.back, VH - 14 - ui.CAP_OFFSET, P.ui.dim)
 end
@@ -198,6 +302,7 @@ local DRAW = {
     end,
     final = drawFinal,
     credits = drawCredits,
+    prologue = drawPrologue,
 }
 
 function screens.draw(flow)

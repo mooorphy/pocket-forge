@@ -42,6 +42,9 @@ describe("sounds", function()
             assert.is_true(covered(name), "no sound for flow sound " .. name)
         end
         assert.is_true(n >= 5)
+        for _, name in ipairs(require("src.game.flow").LOGO_SOUNDS) do
+            assert.is_true(covered(name), "no sound for logo chime " .. name)
+        end
     end)
 
     it("list every event the world emits by name", function()

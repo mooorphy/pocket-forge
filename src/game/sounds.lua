@@ -478,6 +478,52 @@ local presets = {
     },
 }
 
+-- The prologue: a soft tick while text types and the fox waking (the
+-- beast roars with its own bossPhase).
+presets.typeTick = {
+    wave = "square",
+    freq = 1200,
+    duty = 0.5,
+    attack = 0.001,
+    sustain = 0.005,
+    decay = 0.02,
+    volume = 0.08,
+}
+presets.wake = {
+    wave = "triangle",
+    freq = 392,
+    attack = 0.01,
+    sustain = 0.25,
+    decay = 0.35,
+    volume = 0.35,
+    arp = { steps = { 1, 1.26, 1.5, 2 }, interval = 0.08 },
+}
+
+-- The logo's letters light up on a rising pentatonic bell (C D E G A).
+for i, freq in ipairs({ 523, 587, 659, 784, 880 }) do
+    presets["logo" .. i] = {
+        volume = 0.8,
+        layers = {
+            {
+                wave = "triangle",
+                freq = freq,
+                attack = 0.002,
+                sustain = 0.03,
+                decay = 0.45,
+                volume = 0.35,
+            },
+            {
+                wave = "sine",
+                freq = freq * 2,
+                attack = 0.002,
+                sustain = 0.01,
+                decay = 0.25,
+                volume = 0.15,
+            },
+        },
+    }
+end
+
 return {
     presets = presets,
     -- The beast's last moment: the great lantern's goal sound follows.

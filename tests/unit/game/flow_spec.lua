@@ -46,11 +46,18 @@ local function start(opts, store)
     return d
 end
 
+-- From the title past the prologue (Start skips it) to level 1's card.
+local function toCard(d)
+    d.press("confirm")
+    d.reach("prologue")
+    d.press("pause")
+    d.reach("card")
+end
+
 -- A run from the title into its first level.
 local function fromTitle(store)
     local d = start({}, store)
-    d.press("confirm")
-    d.reach("card")
+    toCard(d)
     d.press("confirm")
     d.reach("level")
     return d
@@ -71,11 +78,28 @@ describe("flow", function()
         assert.is_false(d.flow.run.fromTitle)
     end)
 
-    it("goes from the title through the card into level 1", function()
+    it("lights the logo letter by letter with a rising chime", function()
+        local d = start()
+        local chimes = {}
+        for _ = 1, F.logo.start + #Flow.LOGO_SOUNDS * F.logo.step + 5 do
+            d.step(1)
+            for i = 1, d.flow.soundCount do
+                chimes[#chimes + 1] = d.flow.sounds[i]
+            end
+        end
+        assert.are.same(Flow.LOGO_SOUNDS, chimes)
+        assert.are.equal(0, Flow.logoLit(F.logo.start - 1))
+        assert.are.equal(1, Flow.logoLit(F.logo.start))
+        assert.are.equal(#Flow.LOGO_SOUNDS, Flow.logoLit(10000))
+    end)
+
+    it("goes from the title through the prologue and the card into level 1", function()
         local d = start()
         d.press("confirm")
         assert.is_not_nil(d.flow.fade)
-        d.reach("card")
+        d.reach("prologue")
+        assert.are.same({ "tale", "night" }, { d.flow.song, d.flow.ambience })
+        d.reach("card", 2000)
         assert.are.equal("edge", d.flow:runLevel())
         d.step(F.card + 1)
         d.reach("level")
@@ -84,10 +108,57 @@ describe("flow", function()
         assert.is_true(d.flow.run.fromTitle)
     end)
 
-    it("ignores input while a fade runs", function()
+    it("tells the prologue panel by panel: A finishes the text, then moves on", function()
         local d = start()
         d.press("confirm")
+        d.reach("prologue")
+        local p = d.flow.prologue
+        assert.are.equal(1, d.flow:snapshot().panel)
+        d.press("confirm")
+        assert.is_true(p:typedAll())
+        assert.are.equal(1, p.panel)
+        d.press("confirm")
+        d.reach("prologue")
+        assert.are.equal(2, p.panel)
+        assert.are.equal("shadow", p.kind)
+        -- The beast swallows the motes and the lantern it passes.
+        local w = d.flow.world
+        d.step(400)
+        assert.is_false(w.level.checkpoints[1].active)
+        local lit = 0
+        for _, e in ipairs(w.level.entities) do
+            if e.kind == "mote" and not e.taken and e.x > p.beastX then
+                lit = lit + 1
+            end
+        end
+        assert.are.equal(0, lit)
+        d.reach("prologue")
+        assert.are.equal(3, p.panel)
+        d.press("pause")
         d.reach("card")
+        assert.is_nil(d.flow.prologue)
+        assert.are.equal("forest", d.flow.song)
+    end)
+
+    it("moves a panel on by itself once its text has stood", function()
+        local Prologue = require("src.game.prologue")
+        local p = Prologue.new()
+        local ticks, frames = 0, 0
+        while not p:over() do
+            frames = frames + 1
+            if p:step() then
+                ticks = ticks + 1
+            end
+        end
+        assert.is_true(p:typedAll())
+        assert.are.equal(math.ceil(p.length / F.prologue.tickEvery), ticks)
+        local typed = p.length * F.prologue.typeFrames
+        assert.are.equal(math.max(Prologue.PANELS[1].frames, typed + F.prologue.hold), frames)
+    end)
+
+    it("ignores input while a fade runs", function()
+        local d = start()
+        toCard(d)
         d.press("confirm")
         d.step(F.fade + 2)
         assert.are.equal("level", d.flow.scene)

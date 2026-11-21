@@ -34,6 +34,14 @@ return {
     soundOff = "SOUND OFF",
     soundOn = "SOUND ON",
     back = "B: BACK",
+    skip = "START: SKIP",
+    -- The prologue's panels, one list of lines each (typed in order).
+    prologue = {
+        { "LONG AGO, THE WOOD", "WAS FULL OF LIGHT." },
+        { "THEN A SHADOW CAME", "AND SWALLOWED IT." },
+        { "BUT ONE SMALL LIGHT", "WAS LEFT." },
+        { "GATHER THE LIGHT. RELIGHT", "THE LANTERNS. WIN IT BACK." },
+    },
     creditLines = {
         "A NIGHT FOREST PLATFORMER",
         "",

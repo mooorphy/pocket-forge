@@ -1,7 +1,8 @@
 -- Lumen's music loops and ambience beds (formats in src/core/music.lua),
 -- in the order they render in the background: the night bed first so the
--- title has sound within a second, then the forest song, the cave bed and
--- the boss song last (needed minutes later). `volume` is the loop's level
+-- title has sound within a second, the prologue's music box, then the
+-- forest song, the cave bed and the boss song last (needed minutes
+-- later). `volume` is the loop's level
 -- under the master volume.
 
 -- One bar of 16 steps per chord: helpers that write the patterns.
@@ -107,6 +108,48 @@ local BOSS_LEAD = {
     "F5 - - - - - - - E5 - - - - - - -",
 }
 
+-- The prologue: a music box at 76 bpm in A minor, 8 bars (about 25 s).
+-- Am F C G Am F C Am; a high bell melody over a soft arpeggio and long
+-- bass notes, no drums.
+local TALE_CHORDS = {
+    { "A2", "A3", "C4", "E4" },
+    { "F2", "F3", "A3", "C4" },
+    { "C3", "C4", "E4", "G4" },
+    { "G2", "G3", "B3", "D4" },
+    { "A2", "A3", "C4", "E4" },
+    { "F2", "F3", "A3", "C4" },
+    { "C3", "C4", "E4", "G4" },
+    { "A2", "A3", "C4", "E4" },
+}
+
+local TALE_BELL = {
+    "E5 - - - C5 - - - A4 - - - C5 - - -",
+    "F5 - - - E5 - - - C5 - - - A4 - - -",
+    "G4 - - - C5 - - - E5 - - - G5 - - -",
+    "D5 - - - - - - - B4 - - - - - - -",
+    "E5 - - - A5 - - - G5 - - - E5 - - -",
+    "F5 - - - E5 - - - D5 - - - C5 - - -",
+    "E5 - - - D5 - - - C5 - - - G4 - - -",
+    "A4 - - - - - - - - - - - . . . .",
+}
+
+local function tale()
+    local bass, arp = {}, {}
+    for i, c in ipairs(TALE_CHORDS) do
+        bass[i] = c[1] .. " " .. rep("-", 14) .. " ."
+        arp[i] = arpBar(c[2], c[3], c[4])
+    end
+    return {
+        bpm = 76,
+        gate = 0.95,
+        tracks = {
+            { wave = "triangle", volume = 0.2, notes = join(bass) },
+            { wave = "sine", volume = 0.09, notes = join(arp) },
+            { wave = "triangle", volume = 0.14, notes = join(TALE_BELL) },
+        },
+    }
+end
+
 local function boss()
     return {
         bpm = 140,
@@ -146,6 +189,7 @@ return {
             },
         },
     },
+    { name = "tale", volume = 0.8, song = tale() },
     { name = "forest", volume = 0.8, song = forest() },
     {
         name = "cave",

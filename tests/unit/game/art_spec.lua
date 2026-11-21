@@ -141,4 +141,41 @@ describe("art sheet", function()
             assert.is_truthy(P[look.night or "night"], def.id)
         end
     end)
+
+    it("has bark for every trunk tile the view can pick", function()
+        for _, sides in ipairs({ 0, tiles.LEFT, tiles.RIGHT, tiles.LEFT + tiles.RIGHT }) do
+            for v = 1, tiles.BARK_VARIANTS do
+                for depth = 1, 2 do
+                    for shade = 1, tiles.BARK_SHADES do
+                        local name = tiles.barkName(sides, v, depth, shade)
+                        assert.is_table(byName[name], name)
+                        -- A bottom-open bark tile reads like its sides only.
+                        assert.are.equal(
+                            name,
+                            tiles.barkName(sides + tiles.BOTTOM, v, depth, shade)
+                        )
+                    end
+                    assert.is_table(byName[tiles.barkName(0, v, depth, 2, true)])
+                end
+            end
+        end
+    end)
+
+    it("draws every logo letter from rows of one width, lit and dark", function()
+        local logo = require("src.game.art.logo")
+        for _, ch in ipairs(logo.WORD) do
+            local rows = logo.GLYPHS[ch]
+            assert.are.equal(logo.H, #rows, ch)
+            for i, row in ipairs(rows) do
+                assert.are.equal(#rows[1], #row, ("%s row %d"):format(ch, i))
+                assert.is_nil(row:find("[^#.]"), ch)
+            end
+            for _, lit in ipairs({ true, false }) do
+                local g = byName[logo.name(ch, lit)]
+                assert.are.same({ logo.width(ch), logo.SPRITE_H }, { g.w, g.h })
+            end
+        end
+        assert.is_table(byName.logo_glow)
+        assert.is_true(logo.wordWidth() < engineConfig.VW - 40)
+    end)
 end)

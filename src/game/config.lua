@@ -253,6 +253,23 @@ config.flow = {
     musicFadeIn = 0.3, -- s, a loop starting
     musicFadeOut = 0.6, -- s, a loop stopping
     bossFadeOut = 1.0, -- s, the boss song after the last hit
+    -- The title's logo reveal: the first letter lights at `start`, then
+    -- one every `step` frames, each with sparkles for `sparkle` frames.
+    logo = { start = 20, step = 14, sparkle = 16 },
+    -- The prologue (prologue.lua): a character every `typeFrames`, a tick
+    -- every `tickEvery` characters, the text stands `hold` frames before
+    -- the panel moves on. The shadow panel's camera (`lanternX`, px) shows
+    -- lantern 1; the beast drifts in at `beastSpeed` px/s and swallows
+    -- what it passes. The fox wakes `wakeAt` frames into the ember panel.
+    prologue = {
+        typeFrames = 2,
+        tickEvery = 3,
+        hold = 120,
+        lanternX = 920,
+        emberX = 100, -- px, where the fox sleeps in the ember panel
+        beastSpeed = 40,
+        wakeAt = 110,
+    },
 }
 
 -- The level the dev opts (checkpoint, at, boss, ...) start in when they

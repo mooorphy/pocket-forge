@@ -150,7 +150,9 @@ the vertical development level (`levels/climb.lua`, 2.5 screens high, for
 the camera and the vertical backdrop).
 
 - `src/game/flow.lua`: the scene machine (pure): title (level 1 in
-  `World:demoStep`, panning), card, level, pause, win, over, final,
+  `World:demoStep`, panning, the logo lighting letter by letter),
+  prologue (`prologue.lua`: four typed panels over its own level 1
+  world, A on, Start skips), card, level, pause, win, over, final,
   credits; dithered fades with input held; it asks the instance for
   sounds, the `song` and `ambience` loops, volume, mute and save flushes.
   `run.lua` (levels in order, totals in whole frames), `records.lua`
@@ -170,7 +172,8 @@ the camera and the vertical backdrop).
   paints them as one-way tiles along their whole path.
 - `src/game/levels/`: level definitions, `entities.lua` (Lumen's builder
   helpers), `init.lua` (registry, build). Pure.
-- `src/game/art/`: generated art as colour grids (palette roles, tiles,
+- `src/game/art/`: generated art as colour grids (palette roles, the
+  `logo` wordmark from hand-drawn glyph rows, tiles,
   backdrop, glows, props and particles, creature and enemy poses via
   `pose.lua`, `sheet` for the one atlas). Pure.
 - `src/game/boss.lua`: the shadow beast's state machine (pure): phase 1
