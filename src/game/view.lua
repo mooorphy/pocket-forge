@@ -212,27 +212,29 @@ end
 
 -- camY runs from 0 (level top in view) to maxY (level bottom in view);
 -- each layer scrolls its share of it. Pieces off the screen are skipped.
-local function drawBackdrop(lg, theme, camX, camY, maxY)
-    local skyRange = backdrop.SKY_H - VH
+-- h: the target's height (default the screen's; the cover is taller).
+local function drawBackdrop(lg, theme, camX, camY, maxY, h)
+    h = h or VH
+    local skyRange = backdrop.SKY_H - h
     local skyY = maxY > 0 and floor(skyRange * camY / maxY) or skyRange
     quad(lg, theme.sky, 0, -skyY)
     local W, up = backdrop.LAYER_W, maxY - camY
     local far = theme.far
     local farY = far.y + floor(up * far.parallax)
-    if farY < VH then
+    if farY < h then
         band(lg, far.name, -(floor(camX * far.parallax) % W), farY)
     end
     for _, layer in ipairs(theme.layers) do
         local p = layer.parallax
         local off, scroll = -(floor(camX * p) % W), floor(camY * p)
-        for y = -(scroll % backdrop.STRIP_H), VH - 1, backdrop.STRIP_H do
+        for y = -(scroll % backdrop.STRIP_H), h - 1, backdrop.STRIP_H do
             band(lg, layer.name .. "_strip", off, y)
         end
         if layer.topH > scroll then
             band(lg, layer.name .. "_top", off, -scroll)
         end
-        local bottomY = VH - layer.bottomH + floor(up * p)
-        if bottomY < VH then
+        local bottomY = h - layer.bottomH + floor(up * p)
+        if bottomY < h then
             band(lg, layer.name .. "_bottom", off, bottomY)
         end
     end
@@ -692,6 +694,12 @@ local function drawHud(lg, world)
 end
 
 -- An atlas piece at x, y (top left) or centred on cx, cy, for the screens.
+-- A backdrop theme (art/backdrop.lua) at its resting position, filling a
+-- target h px high (the catalogue cover).
+function view.backdrop(themeName, h)
+    drawBackdrop(love.graphics, backdrop.THEMES[themeName], 0, 0, 0, h)
+end
+
 function view.sprite(name, x, y, flip)
     quad(love.graphics, name, x, y, flip)
 end

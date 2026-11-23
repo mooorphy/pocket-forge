@@ -4,6 +4,7 @@
 -- frame times and draw calls, writes out/bench-<case>.json per case and
 -- exits 1 when any case is over config.budget. It also reports how long
 -- Game.load took (generated art and sounds), without a budget.
+-- `--bench list` prints the case names, one per line, and runs nothing.
 local config = require("src.config")
 local InputState = require("src.core.input_state")
 local Game = require("src.game")
@@ -88,6 +89,12 @@ local function nextCase()
 end
 
 function bench.load(opts)
+    if opts.target == "list" then
+        for _, c in ipairs(Game.bench) do
+            print(c.name)
+        end
+        return app.finish(0)
+    end
     screen.init()
     if Game.load then
         local t0 = love.timer.getTime()

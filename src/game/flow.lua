@@ -29,7 +29,7 @@ local F = config.flow
 local Flow = {}
 Flow.__index = Flow
 
-Flow.PAUSE = { "resume", "sound", "restart", "credits", "title" }
+Flow.PAUSE = { "resume", "sound", "restart", "credits", "title", "quit" }
 Flow.OVER = { "retry", "title" }
 -- One chime per logo letter as it lights on the title, rising.
 Flow.LOGO_SOUNDS = { "logo1", "logo2", "logo3", "logo4", "logo5" }
@@ -429,8 +429,13 @@ function scenes.pause(self, input, live)
                 s.creditsBack = "pause"
                 s:setScene("credits")
             end)
-        else
+        elseif item == "title" then
             self:go(Flow.toTitle)
+        else
+            -- Play mode ends the game once the screen is covered (inst:wantsQuit()).
+            self:go(function(s)
+                s.quit = true
+            end)
         end
     end
 end

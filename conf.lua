@@ -1,8 +1,9 @@
 local meta = require("src.game.meta")
 
-local function hasFlag(flag)
-    for _, a in ipairs(arg or {}) do
-        if a == flag then
+local function hasFlag(flag, value)
+    local args = arg or {}
+    for i, a in ipairs(args) do
+        if a == flag and (value == nil or args[i + 1] == value) then
             return true
         end
     end
@@ -23,7 +24,7 @@ function love.conf(t)
     t.window.vsync = hasFlag("--bench") and 0 or 1
 
     -- Headless modes: no window, no graphics, no audio.
-    if hasFlag("--sim") or hasFlag("--replay") then
+    if hasFlag("--sim") or hasFlag("--replay") or hasFlag("--bench", "list") then
         t.window = false
         t.modules.window = false
         t.modules.graphics = false

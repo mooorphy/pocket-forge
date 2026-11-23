@@ -227,6 +227,21 @@ describe("flow", function()
         assert.are.equal(4, d.flow.focus)
     end)
 
+    it("quits from the pause menu once the fade covers the screen", function()
+        local d = start({ level = "edge" })
+        d.press("pause")
+        for _ = 1, #Flow.PAUSE - 1 do
+            d.press("down")
+        end
+        assert.are.equal("quit", Flow.PAUSE[d.flow.focus])
+        d.press("confirm")
+        assert.is_true(d.flow.flush)
+        assert.is_nil(d.flow.quit)
+        d.step(60)
+        assert.is_true(d.flow.quit)
+        assert.are.equal("pause", d.flow.scene)
+    end)
+
     it("goes from a win through the card into the next level", function()
         local d = start({ level = "edge" })
         d.step(30)

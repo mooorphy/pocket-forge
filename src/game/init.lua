@@ -14,6 +14,7 @@ local Volume = require("src.core.volume")
 local Flow = require("src.game.flow")
 local view = require("src.game.view")
 local screens = require("src.game.screens")
+local cover = require("src.game.cover")
 local config = require("src.game.config")
 local sounds = require("src.game.sounds")
 local songs = require("src.game.songs")
@@ -114,6 +115,10 @@ end
 
 function Instance:interrupt()
     self.flow:interrupt()
+end
+
+function Instance:wantsQuit()
+    return self.flow.quit == true
 end
 
 -- Test level at a checkpoint.
@@ -537,6 +542,12 @@ Game.scenes = {
             t.hold("right", 0, 59)
         end,
     },
+}
+
+-- Ports menu art: the cover (cover.lua) and the title with the logo lit.
+Game.catalogue = {
+    box = cover.draw,
+    preview = "title_logo",
 }
 
 Game.bench = {

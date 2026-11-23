@@ -2,12 +2,15 @@
 --   all                      every entry of Game.scenes
 --   <name>                   one entry of Game.scenes
 --   replay:<file>:<frame>    tests/replays/<file>.lua played up to <frame>
+--   catalogue                the Ports menu box and preview (Game.catalogue)
+--                            into <out>/box/ and <out>/preview/
 -- A scene runs `frames` fixed steps (--frames overrides) with its optional
 -- input timeline, then draws once.
 local config = require("src.config")
 local InputState = require("src.core.input_state")
 local dsl = require("src.core.sim_dsl")
 local Game = require("src.game")
+local meta = require("src.game.meta")
 local app = require("src.engine.app")
 local input = require("src.engine.input")
 local replay = require("src.engine.modes.replay")
@@ -16,6 +19,7 @@ local screen = require("src.engine.render.screen")
 local shot = {}
 
 local DEFAULT_FRAMES = 30
+local cover -- the catalogue cover's canvas
 
 local function save(path)
     love.graphics.setCanvas()
@@ -29,7 +33,8 @@ local function draw(inst, path)
     save(path)
 end
 
-local function renderScene(scene, frames, path)
+-- Runs a scene's steps and draws it into screen.canvas.
+local function drawScene(scene, frames)
     local inst = Game.new(scene.seed or 1, scene.opts or {})
     local state, raw = InputState.new(input.names()), {}
     local inputAt = dsl.timeline(scene.input)
@@ -37,7 +42,14 @@ local function renderScene(scene, frames, path)
         state:update(inputAt(frame, raw))
         inst:step(state)
     end
-    draw(inst, path)
+    screen.begin()
+    inst:draw()
+    love.graphics.setCanvas()
+end
+
+local function renderScene(scene, frames, path)
+    drawScene(scene, frames)
+    save(path)
     return true
 end
 
@@ -75,12 +87,47 @@ local function render(name, frames, path)
     return renderScene(scene, frames, path)
 end
 
+-- Without Game.catalogue the cover is the first scene, centred.
+local function defaultCover()
+    local c = config.catalogue
+    drawScene(Game.scenes[1])
+    love.graphics.setCanvas(cover)
+    love.graphics.clear(0, 0, 0, 1)
+    love.graphics.draw(
+        screen.canvas,
+        math.floor((c.coverW - config.VW) / 2),
+        math.floor((c.coverH - config.VH) / 2)
+    )
+end
+
+-- The Ports menu art: Game.catalogue.box draws the cover, the preview is
+-- a scene at 3x; into <out>/box/<title>.png and <out>/preview/<title>.png.
+local function renderCatalogue(out)
+    local c = config.catalogue
+    local cat = Game.catalogue or { box = defaultCover, preview = Game.scenes[1].name }
+    local file = meta.title .. ".png"
+    drawScene(findScene(cat.preview))
+    screen.savePng(screen.canvas, ("%s/preview/%s"):format(out, file), 3)
+    cover = cover or love.graphics.newCanvas(c.coverW, c.coverH)
+    love.graphics.setCanvas(cover)
+    love.graphics.clear(0, 0, 0, 1)
+    love.graphics.setColor(1, 1, 1)
+    cat.box()
+    love.graphics.setCanvas()
+    screen.savePng(cover, ("%s/box/%s"):format(out, file), c.scale)
+    print(("catalogue %s/{box,preview}/%s"):format(out, file))
+end
+
 function shot.load(opts)
     screen.init()
     if Game.load then
         Game.load()
     end
     input.init(Game.actions)
+    if opts.target == "catalogue" then
+        renderCatalogue(opts.out or "out/catalogue")
+        return app.finish(0)
+    end
     local names = {}
     if opts.target == "all" then
         for i, s in ipairs(Game.scenes) do

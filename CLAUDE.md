@@ -44,6 +44,11 @@ to this contract.
 | `make sounds` | The game's sounds and music loops (`loop_*`) as WAV to `out/sounds/` |
 | `make check` | fmt-check, lint, shellcheck, test, game-check, sim, replays (run by the Stop hook) |
 | `make package` | `dist/game.love` with `build.txt` |
+| `make port` | PortMaster port from `src/game/meta.lua` to `dist/port/` (card layout) |
+| `make catalogue` | Ports menu cover and preview (`Game.catalogue`) into `dist/port/` |
+| `make deploy [TARGET=ssh\|sd]` | package, port, copy to the handheld over SSH or to the mounted card (`tools/device.env`) |
+| `make device-logs [TARGET=…]` | the game's `log.txt` from the handheld (with `sd` also bench results) |
+| `make device-bench [CASE=…] [TARGET=…]` | bench cases on the handheld, one process each; start "<title> Bench" from the Ports menu; results in `out/device-bench-<case>.json` |
 | `make rocks` | Rebuild the local luacheck/busted tree `.rocks/` |
 
 Toolchain: Homebrew `lua` is 5.5 and breaks luacheck, so lint and tests run
@@ -75,8 +80,12 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
   loops and ambience beds in render order); logic modules stay free of `love`
   so busted can test them.
 - `tests/unit/core/` (engine), `tests/unit/game/`, `tests/sim/`, `tests/replays/`.
-- `tools/`: LuaJIT CLI tools (sound export, game check). `assets/fonts/`:
-  Silkscreen with its license.
+- `tools/`: LuaJIT CLI tools (sound export, game check, port), `device.sh`
+  (deploy, logs; settings in the gitignored `tools/device.env`, template
+  `device.env.example`), `port/launcher.sh` (PortMaster launcher
+  template). `src/engine/device.lua` logs startup facts on the handheld
+  (`POCKET_FORGE_DEVICE=1` from the launcher). `assets/fonts/`: Silkscreen
+  with its license.
 
 ## Rules
 
@@ -115,7 +124,7 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
   runs when the tree has changes.
 - Commit only when the developer asks; never push without an explicit yes.
 
-## Game: Lumen (Milestone 2, waiting for the hand test)
+## Game: Lumen (Milestone 2, done)
 
 A small platformer in a night forest (spec: `docs/milestones/m2.md`). One
 creature, the wisp-fox, a cute chibi monster: A jumps, the D-pad runs, B
@@ -186,6 +195,9 @@ the camera and the vertical backdrop).
   is gone; the view darkens the light map through the `DARK` ramp and
   draws the fuse line along the coming lunge's path, the glint, the
   lunge and the dissolve over the darkness.
+- `src/game/cover.lua`: the Ports menu cover (`Game.catalogue.box`,
+  `make catalogue`): wordmark, looming beast, fox and lantern at 2x,
+  motes, its own light map.
 - `src/game/world.lua`: Lumen's rules; `anim.lua`: the creature's frame
   from physics and events, `fx.lua`: event particles with their own seeded
   RNG, both updated in `step` (pure); `ambient.lua`: fireflies, spores

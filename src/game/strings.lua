@@ -29,6 +29,7 @@ return {
     restart = "RESTART LEVEL",
     credits = "CREDITS",
     toTitle = "TITLE",
+    quit = "QUIT",
     retry = "RETRY",
     arenaRetry = "FROM THE ARENA DOOR",
     soundOff = "SOUND OFF",

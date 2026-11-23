@@ -1,5 +1,6 @@
 -- Checks that a game implements the game contract (docs/contract.md).
 -- Every mode calls Contract.check once at startup.
+local config = require("src.config")
 local Buttons = require("src.core.buttons")
 local Replay = require("src.core.replay")
 
@@ -74,6 +75,31 @@ local function checkList(list, label, fields, problems)
     end
 end
 
+local function hasScene(scenes, name)
+    for _, s in ipairs(type(scenes) == "table" and scenes or {}) do
+        if type(s) == "table" and s.name == name then
+            return true
+        end
+    end
+    return false
+end
+
+-- Optional: { box = function() (draws the cover), preview = scene name }.
+local function checkCatalogue(cat, scenes, problems)
+    if cat == nil then
+        return
+    end
+    if type(cat) ~= "table" or type(cat.box) ~= "function" then
+        problems[#problems + 1] = ("Game.catalogue.box: a function drawing the %dx%d cover"):format(
+            config.catalogue.coverW,
+            config.catalogue.coverH
+        )
+    end
+    if type(cat) ~= "table" or not hasScene(scenes, cat.preview) then
+        problems[#problems + 1] = "Game.catalogue.preview: needs a Game.scenes name"
+    end
+end
+
 -- Returns ok, message listing every problem (one per line).
 function Contract.check(game)
     local problems = {}
@@ -104,6 +130,7 @@ function Contract.check(game)
             problems[#problems + 1] = ("Game.bench[%d]: frames missing"):format(i)
         end
     end
+    checkCatalogue(game.catalogue, game.scenes, problems)
     return #problems == 0, table.concat(problems, "\n")
 end
 
@@ -115,7 +142,7 @@ function Contract.checkInstance(inst)
             problems[#problems + 1] = ("instance:%s(): missing"):format(method)
         end
     end
-    for _, method in ipairs({ "recordOpts", "interrupt" }) do
+    for _, method in ipairs({ "recordOpts", "interrupt", "wantsQuit" }) do
         if inst[method] ~= nil and type(inst[method]) ~= "function" then
             problems[#problems + 1] = ("instance:%s: must be a function when set"):format(method)
         end

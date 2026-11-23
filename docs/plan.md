@@ -57,8 +57,9 @@ as the worked example.
    creature, 3 levels, 2-phase boss, palette, screens, sounds, music, sims,
    replays.
 3. **M3 Device.** Port files, launcher, gptokeyb mapping, deploy SSH/SD,
-   device logs, device bench, catalogue art, sleep/wake, input merge,
-   optional gift mode.
+   device logs, device bench, catalogue art, sleep/wake, input merge
+   (`docs/milestones/m3.md`). Gift mode (decision 11) moved out on
+   2026-11-23: later, its own milestone after M5 or dropped.
 4. **M4 Friend journey.** `/setup` + `make doctor`, `/new-game` grill,
    `/milestone`, `/playtest`, `/perf`, `/deploy`, README, CLAUDE.md template,
    "adding a genre" doc, palette presets, `examples/` handling.

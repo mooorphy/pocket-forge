@@ -16,9 +16,12 @@ checks a game at startup and lists every problem.
 | `Game.load()` | no | Builds LÖVE resources once (atlas, fonts, sounds). Called by play, shot and bench, never by sim or replay. |
 | `Game.scenes` | yes | Screenshot scenes, see below. |
 | `Game.bench` | yes | Benchmark cases, see below. |
+| `Game.catalogue` | no | Ports menu art for `make catalogue`: `{ box = function() ... end, preview = <scene name> }`. `box` draws the game's cover into the current canvas, 144x192 (`config.catalogue`), saved at 2x (288x384, the box area of muOS's 640x480 theme); it may use everything `Game.load` built. The preview is that scene at 3x. Default: the first scene for both, centred in the cover. |
 
-`src/game/meta.lua` is pure data `{ id, title }`; `conf.lua` reads it for
-the save identity and the window title.
+`src/game/meta.lua` is pure data `{ id, title, desc, genres }`; `conf.lua`
+reads it for the save identity and the window title, `make port` for the
+PortMaster port (data folder `ports/<id>/`, launcher `<title>.sh`,
+`port.json`, catalogue text). `src/core/port.lua` checks each key.
 
 ## The instance
 
@@ -28,6 +31,7 @@ the save identity and the window title.
 | `inst:snapshot()` | yes | Plain data (numbers, strings, booleans, nested tables). Must contain `frame` (number) and `status`: `"running"` while the game goes on; any other string (`"won"`, `"lost"`, ...) ends a headless run and a recording. |
 | `inst:draw()` | yes | Draws the current state at 213x160 into the active canvas. Never called headless. |
 | `inst:recordOpts()` | no | Opts that recreate the current situation from scratch (e.g. the current level). F5 restarts the game with them and starts recording. Default: the launch opts. |
+| `inst:wantsQuit()` | no | Play mode asks after every frame; `true` ends the program (on the handheld: back to the Ports menu). A running recording is written first. Sim, replay, shot and bench ignore it. |
 | `inst:interrupt()` | no | Play mode calls it when the window loses focus (on the device also after a wake from sleep); the game pauses a running level. A running recording is written first, since a replay cannot reproduce the interruption. |
 
 The instance owns its whole flow, menus included: the engine only steps and

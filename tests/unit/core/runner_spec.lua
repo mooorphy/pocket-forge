@@ -141,6 +141,17 @@ describe("contract", function()
         assert.matches("instance:interrupt: must be a function when set", msg, 1, true)
     end)
 
+    it("checks the optional catalogue's cover and preview scene", function()
+        local game = fakeGame()
+        game.catalogue = { box = function() end, preview = game.scenes[1].name }
+        assert.is_true(Contract.check(game))
+        game.catalogue = { box = "cover.png", preview = "missing" }
+        local ok, msg = Contract.check(game)
+        assert.is_false(ok)
+        assert.matches("Game.catalogue.box: a function drawing the", msg, 1, true)
+        assert.matches("Game.catalogue.preview: needs a Game.scenes name", msg, 1, true)
+    end)
+
     it("accepts a complete game and instance", function()
         local game = fakeGame()
         assert.is_true(Contract.check(game))

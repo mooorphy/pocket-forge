@@ -145,6 +145,23 @@ function sfx.update()
     fades()
 end
 
+-- Pauses every playing source (the handheld's sleep: a running stream
+-- makes odd noises after the wake) and resumes exactly those.
+local suspended
+
+function sfx.suspend()
+    if love and love.audio and not suspended then
+        suspended = love.audio.pause()
+    end
+end
+
+function sfx.resume()
+    if suspended then
+        love.audio.play(suspended)
+        suspended = nil
+    end
+end
+
 function sfx.setVolume(v)
     if love and love.audio then
         love.audio.setVolume(v)

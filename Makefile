@@ -5,15 +5,17 @@ ROCKS_TREE := .rocks
 LUACHECK := $(ROCKS_TREE)/bin/luacheck
 BUSTED := $(ROCKS_TREE)/bin/busted
 LUA_PATHS := main.lua conf.lua src tests tools
-SHELL_SCRIPTS := $(wildcard .claude/hooks/*.sh)
+SHELL_SCRIPTS := $(wildcard .claude/hooks/*.sh tools/*.sh tools/port/*.sh)
 
 SCENE ?= all
 CASE ?= all
 OPTS ?=
 SEED ?=
 FRAMES ?=
+TARGET ?= ssh
 
-.PHONY: run fmt fmt-check lint test game-check sim replays sounds shot bench check package shellcheck rocks
+.PHONY: run fmt fmt-check lint test game-check sim replays sounds shot bench check package shellcheck rocks \
+	port catalogue deploy device-logs device-bench
 
 # OPTS="key=value ..." are passed to the game's new(seed, opts).
 run:
@@ -61,6 +63,26 @@ package:
 	zip -9 -q -r dist/game.love main.lua conf.lua src assets $(wildcard lib) -x '*.DS_Store'
 	zip -9 -q -j dist/game.love dist/build.txt
 	@echo "dist/game.love (build $$(cat dist/build.txt))"
+
+# The PortMaster port from src/game/meta.lua: dist/port/ (card layout) and dist/port.env.
+port:
+	@rm -rf dist/port
+	$(LUAJIT) tools/port.lua dist/port
+
+# Ports menu box and preview (Game.catalogue) into the port tree.
+catalogue: port
+	"$(LOVE_BIN)" . --shot catalogue --out "dist/port/MUOS/info/catalogue/External - Ports"
+
+# TARGET=ssh (default, Wi-Fi) or TARGET=sd (card mounted on the Mac); settings in tools/device.env.
+deploy: package catalogue
+	@TARGET="$(TARGET)" sh tools/device.sh deploy
+
+device-logs: port
+	@TARGET="$(TARGET)" sh tools/device.sh device-logs
+
+# Runs CASE (default all) on the device, one process per case; you start "<title> Bench" from the Ports menu.
+device-bench: package catalogue
+	@TARGET="$(TARGET)" CASE="$(CASE)" LOVE_BIN="$(LOVE_BIN)" sh tools/device.sh device-bench
 
 shellcheck:
 	shellcheck $(SHELL_SCRIPTS)

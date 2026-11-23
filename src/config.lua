@@ -19,6 +19,24 @@ config.budget = {
 
 config.bench = { warmup = 10 } -- frames before measuring starts
 
+-- muOS sleep (src/core/sleep.lua); play mode only.
+config.device = {
+    sleepMarker = "/run/muos/recent_wake", -- exists from sleep start until ~6 s after the wake
+    pollSeconds = 1, -- how often play mode looks for the marker
+    wakeGap = 3, -- wall-clock seconds between two frames that count as a suspend
+    dozeSleep = 0.1, -- seconds the loop sleeps per frame while dozing
+}
+
+-- Ports menu art (`make catalogue`): the game draws its cover into a
+-- coverW x coverH canvas, saved at `scale` to the 288x384 box area of
+-- muOS's default 640x480 theme.
+config.catalogue = { coverW = 144, coverH = 192, scale = 2 }
+
+config.port = {
+    porter = "pocket-forge", -- port.json porter until the public identity is set (M5)
+    deviceEnv = "POCKET_FORGE_DEVICE", -- set to 1 by the PortMaster launcher
+}
+
 config.audio = {
     sampleRate = 22050,
     -- Master volume per level, level 1 is off; handheld speakers are loud.
