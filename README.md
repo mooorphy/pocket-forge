@@ -1,54 +1,125 @@
-# pocket-forge
+<h1 align="center">pocket-forge</h1>
 
-Make your own small 2D game for the **Anbernic RG35XX SP** handheld by
-talking to Claude Code. You describe the game and play it; Claude writes
-all the code, the art (pixel art drawn in code), the sounds and the music,
-and puts the game on the handheld's Ports list.
+<p align="center">
+  <strong>Make your own small 2D game for an Anbernic handheld by talking to Claude Code.</strong><br>
+  You describe the game and play it. Claude writes the code, draws the pixel art, composes the music<br>
+  and puts the game on your handheld's Ports list.
+</p>
+
+<p align="center">
+  <img alt="LÖVE 11.5" src="https://img.shields.io/badge/L%C3%96VE-11.5-e74a99">
+  <img alt="Lua 5.1 / LuaJIT" src="https://img.shields.io/badge/Lua-5.1%20%2F%20LuaJIT-2c2d72">
+  <img alt="PortMaster" src="https://img.shields.io/badge/PortMaster-port-5a9e4b">
+  <img alt="Made with Claude Code" src="https://img.shields.io/badge/made%20with-Claude%20Code-d97757">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue">
+</p>
+
+<p align="center">
+  <img src="docs/images/lumen-title.png" width="400" alt="Lumen's title screen">
+  <img src="docs/images/lumen-play.png" width="400" alt="Lumen, level 1">
+  <br>
+  <em>Lumen, the demo game that ships with the template.</em>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#supported-handhelds">Supported handhelds</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#faq">FAQ</a>
+</p>
+
+---
+
+## About
+
+pocket-forge is a GitHub template for making small 2D games with
+[Claude Code](https://claude.com/claude-code) that run on Anbernic
+handhelds as [PortMaster](https://portmaster.games) ports. You do not
+need to write code: you pitch an idea, answer a few questions, play each
+milestone and say what you think. One game per repository.
 
 It ships with **Lumen**, a small platformer, as the worked example: a
 wisp-fox relights the lanterns of a night forest, three levels and a
-boss.
+two-phase boss.
 
-![Lumen's title screen](docs/images/lumen-title.png)
-![Lumen, level 1](docs/images/lumen-play.png)
+## Features
 
-## What you need
+- **From pitch to handheld**: `/new-game "your idea"` checks the idea
+  against what the handheld can do, asks 3 to 5 short rounds of questions
+  (each with a recommended answer) and plans the game as milestones.
+- **Any 2D genre** on a small, genre-neutral engine: platformers,
+  top-down games, puzzles, fishing, cards. A doc explains how new genres
+  are added.
+- **Everything generated in code**: pixel art from a palette, synthesized
+  sound effects and chiptune music. No asset files to find or license.
+- **Four palette presets** (night, dusk, meadow, ember) or your own.
+- **Check-ins or autonomous**: Claude stops after every milestone with
+  screenshots and a line to try it, or builds to the end on its own.
+- **Tested by machines too**: every rule has a simulated play-through,
+  content rules are checked for every level (Lumen proves each one can be
+  finished), every frame is reproducible from a seed, and a benchmark
+  keeps the game inside the handheld's budget.
+- **One command to the handheld**: over Wi-Fi or onto the SD card, with
+  a cover for the Ports list and the log read back.
+- **Undo points**: Claude offers a git commit after every milestone and
+  never pushes without your yes.
 
-- A Mac (macOS). Linux works best-effort; Windows is not supported.
-- [Claude Code](https://claude.com/claude-code).
-- An Anbernic RG35XX SP with muOS (tested with 2606) and PortMaster. You
-  can start without it and play on the Mac first. Other H700 handhelds
-  (RG35XX 2024, Plus, H, 40XX) probably work but are untested.
+## Quick start
 
-## Your journey
+**You need** a Mac, [Claude Code](https://claude.com/claude-code) and,
+to play on the go, a supported handheld with
+[PortMaster](https://portmaster.games). You can start without the
+handheld and play on the Mac.
 
-1. On GitHub, click **Use this template** to get your own copy, clone it,
-   and open Claude Code in the folder.
-2. **`/setup`**: installs what the Mac needs (Homebrew tools, LÖVE 11.5,
-   the test tools) and, when the handheld is at hand, sets up Wi-Fi and
-   SSH and puts Lumen on it. Run it again any time; it only fixes what is
-   missing.
-3. Try the demo: `make run` (keyboard: arrows, X jumps, Z dashes, Enter
-   pauses).
-4. **`/new-game "a fishing game where the rare fish only bite at dusk"`**:
-   Claude checks the idea against what the handheld can do, asks a few
-   short rounds of questions (each with a recommended answer; "you
-   decide" picks them all), writes the game's plan as 3 to 5 milestones,
-   and sets the repo up for your game. Lumen moves to `examples/lumen/`.
-   You also choose how it is built: with a check-in after every
-   milestone, or fully on its own (risky: you cannot steer until the
-   end).
-5. **`/milestone 1`**, then 2, 3, ...: Claude builds a milestone, tests
-   it, shows screenshots and gives you a line to try it. Say what you
-   think, then go on.
-6. **`/playtest`**: tell Claude what felt off while playing, in your own
-   words; it finds where that lives and changes it.
-7. **`/deploy`**: your game on the handheld's Ports list.
-8. **`/perf`**: checks the game stays smooth on the handheld.
+1. Click **Use this template** on GitHub, clone your copy and open Claude
+   Code in the folder.
+2. Set up the Mac (and the handheld, when it is at hand):
+   ```
+   /setup
+   ```
+3. Play the demo (keyboard: arrows, X jumps, Z dashes, Enter pauses):
+   ```
+   make run
+   ```
+4. Start your own game:
+   ```
+   /new-game "a lighthouse keeper keeps ships off the rocks through a stormy night"
+   ```
+5. Build it milestone by milestone, play each one and say what you think:
+   ```
+   /milestone 1
+   ```
 
-At the end of `/new-game` and each milestone Claude offers to save the
-state as a git commit: your undo point. Nothing is ever pushed without
-your yes.
+## The skills
+
+| Skill | What it does |
+|---|---|
+| `/setup` | Installs what the Mac needs (Homebrew tools, LÖVE 11.5, test tools), then Wi-Fi, SSH and a first deploy to the handheld. Re-runnable: it only fixes what `make doctor` reports. |
+| `/new-game "<pitch>"` | Feasibility check, a short grill, the game's spec and 3 to 5 milestones; moves Lumen to `examples/lumen/` and sets the repo up for your game. |
+| `/milestone <n>` | Builds one milestone, tests it, shows screenshots and a line to try it; or, in autonomous mode, goes on to the next. Without a handheld, the last milestone waits for one. |
+| `/playtest` | Turns what felt off while playing, in your own words, into concrete changes. |
+| `/deploy` | Puts the game on the handheld's Ports list and reads its log afterwards. |
+| `/perf` | Measures the game against the handheld's frame budget and fixes what is over. |
+
+## Supported handhelds
+
+Every Linux Anbernic handheld that runs PortMaster ports is the target.
+The game always draws at 213x160 and scales by whole numbers, so pixels
+stay crisp on every screen.
+
+| Handheld | Chip | Firmware | Status |
+|---|---|---|---|
+| RG35XX SP | H700 | muOS 2606 | Tested |
+| RG35XX Plus, H, 2024; RG40XX H, V; RG28XX; RG34XX; RG CubeXX | H700 | muOS, Knulli, ROCKNIX | Coming next (M5) |
+| RG353 series, RG503, RG ARC | RK3566 | ROCKNIX, ArkOS | Coming next (M5) |
+| RG351 series | RK3326 | ArkOS, ROCKNIX | Coming next (M5) |
+| Android models (RG405M, RG556, RG406V/H, RG Cube, ...) | | Android | Not supported: PortMaster ports do not run on Android |
+
+The firmware listed for the untested rows is what M5 targets; each row
+turns "Tested" once the game has run on that handheld. On the computer
+side, macOS is supported, Linux works best-effort and Windows is not
+supported.
 
 ## Commands
 
@@ -56,43 +127,76 @@ You rarely need them directly; the skills run them for you.
 
 | Command | What it does |
 |---|---|
-| `make run` | Play the game on the Mac |
-| `make run GAME=lumen` | Play the demo after `/new-game` moved it |
+| `make run` | Play the game on the Mac (`GAME=lumen` plays the demo after `/new-game`) |
 | `make doctor` | Check the Mac and the handheld, with a fix for each problem |
-| `make check` | All tests (Claude runs it after every change) |
+| `make check` | All tests and checks (Claude runs it after every change) |
 | `make shot` | Screenshots of the game's scenes to `out/shots/` |
+| `make bench` | Frame times against the handheld's budget |
 | `make deploy` | Copy the game to the handheld (`TARGET=sd` for the SD card) |
 | `make device-logs` | The game's log from the handheld |
 | `make remove-examples` | Delete `examples/` once you no longer need Lumen |
 
-## Troubleshooting
+## Project structure
 
-- **SSH says "No route to host"**: macOS blocks the terminal app from
-  the local network. System Settings > Privacy & Security > Local
-  Network: switch on the app that runs Claude Code, then restart it.
-- **"love.app is damaged" or cannot be opened**: macOS quarantines
-  downloads; `/setup` clears it (`xattr -dr com.apple.quarantine
-  /Applications/love.app`).
-- **The cover on the Ports list is old or missing**: muOS keeps covers
-  in memory; reboot the handheld.
-- **`brew` not found after installing Homebrew**: run the "Next steps"
-  lines Homebrew printed, then open a new terminal.
-- **Anything else**: `make doctor`, or ask Claude.
+```
+src/core/       pure Lua engine core (timestep, input, sims, replays, synth, music, saves)
+src/engine/     LÖVE side (rendering, audio, play, screenshot and bench modes)
+src/game/       your game: it implements the contract in docs/contract.md
+presets/        palette presets
+examples/       Lumen, after /new-game moved it
+tests/          unit tests, sim scenarios, replays
+tools/          port, deploy, doctor, sound export
+.claude/        the skills, hooks and settings Claude Code uses
+docs/           contract, adding a genre, your game's spec and milestones
+```
+
+## FAQ
+
+**Do I need to know how to code?**
+No. Claude writes all of it; you play, look at screenshots and say what
+you think. Reading code is optional.
+
+**What kind of game can I make?**
+Small 2D games of any genre that are fun in 3 to 15 minute sessions:
+buttons only, one player (or turns), no online play, no 3D. `/new-game`
+tells you when an idea goes past that and suggests the nearest version
+that works.
+
+**Can I use my own art or music?**
+Not yet: art is drawn in code from a palette and sound is synthesized.
+You describe the look and the mood and Claude makes them.
+
+**SSH says "No route to host".**
+macOS blocks the terminal app from the local network. System Settings >
+Privacy & Security > Local Network: switch on the app that runs Claude
+Code, then restart it.
+
+**macOS says love.app is damaged or cannot be opened.**
+macOS quarantines downloads; `/setup` clears it
+(`xattr -dr com.apple.quarantine /Applications/love.app`).
+
+**The cover on the Ports list is old or missing.**
+muOS keeps covers in memory; reboot the handheld.
+
+**`brew` is not found after installing Homebrew.**
+Run the "Next steps" lines Homebrew printed, then open a new terminal.
+
+**Something else is off.**
+Run `make doctor`, or ask Claude.
 
 ## Under the hood
 
-- LÖVE 11.5 (Lua), 213x160 pixels scaled 3x, a fixed 60 frames per
-  second, every game reproducible from a seed. Budgets for the handheld:
-  12 ms per frame, 40 draw calls.
-- `src/core/` and `src/engine/` are genre-neutral; the game lives in
-  `src/game/` and talks to the engine through a small contract
-  (`docs/contract.md`). `docs/adding-a-genre.md` explains how a game of
-  any 2D genre is built on it.
-- `CLAUDE.md` holds the rules Claude follows; `docs/forge/` is how
-  pocket-forge itself was built; `CHANGELOG.md` lists changes and lessons
-  learned on the device.
+LÖVE 11.5 and Lua 5.1 / LuaJIT, 213x160 pixels scaled 3x on a 640x480
+screen, a fixed 60 steps per second, every run reproducible from a seed.
+The budget on the handheld is 12 ms per frame and 40 draw calls.
+`src/core/` and `src/engine/` know no genre; the game talks to them
+through a small contract (`docs/contract.md`), and
+`docs/adding-a-genre.md` explains how any 2D genre is built on it.
+`CLAUDE.md` holds the rules Claude follows, `CHANGELOG.md` the changes
+and lessons from the handheld, `docs/forge/` how pocket-forge itself was
+built.
 
-## Credits and license
+## License
 
-Code under the MIT license (`LICENSE`). The Silkscreen font is under the
-SIL Open Font License 1.1; see `CREDITS.md`.
+Code under the MIT license (`LICENSE`). The Silkscreen font by Jason
+Kottke is under the SIL Open Font License 1.1; see `CREDITS.md`.

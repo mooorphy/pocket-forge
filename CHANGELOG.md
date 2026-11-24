@@ -5,7 +5,7 @@ handheld taught along the way. Games made from the template are
 independent copies; when a lesson here matters for yours, ask Claude to
 port it by hand.
 
-## M4: friend journey (2026-11-23)
+## M4: friend journey (2026-11-24)
 
 - Skills for the whole journey: `/setup`, `/new-game`, `/milestone`,
   `/playtest`, `/perf`, `/deploy`.
@@ -18,6 +18,10 @@ port it by hand.
   set; `make shot SCENE=presets` and `SCENE=palette` draw their sheets.
 - `docs/adding-a-genre.md`, this changelog, the README; the template's
   own build history moved to `docs/forge/`.
+- Without a handheld, every milestone but the one for the handheld runs
+  on the Mac; that one waits until `/setup` and `/deploy` can finish it.
+- Next: M5 brings every Linux Anbernic handheld with PortMaster (muOS,
+  Knulli, ROCKNIX, ArkOS); today only the RG35XX SP is tested.
 
 ## M3: device (2026-11-23)
 

@@ -49,4 +49,8 @@ the cause in the code, reproduce it with a sim or unit test, fix it, and
 offer `/deploy` again. Otherwise say it ran clean and how long it took to
 start.
 
+A milestone marked "waiting for the handheld" (`docs/progress.md`): after
+the first successful deploy, run its waiting items (the run on the
+handheld, `make device-bench`) and close it as `/milestone` describes.
+
 Feedback on how it played goes through `/playtest`.

@@ -4,7 +4,7 @@ A template for small 2D games (LÖVE 11.5 / Lua) that run on an Anbernic
 RG35XX SP handheld. Claude writes all code; the player judges by playing.
 The game's spec, milestones and progress file are named in the game
 section at the end. The template's own build history (plan, milestones
-M1 to M5, progress) is in `docs/forge/`.
+M1 to M7, progress) is in `docs/forge/`.
 
 ## Engine and hardware (fixed)
 
@@ -120,6 +120,8 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
   require `src.engine` or `src.game` (a unit test enforces it).
 - Engine tunables live in `src/config.lua`, game tunables in
   `src/game/config.lua`; no magic numbers in logic.
+- The seed is `Game.new`'s first argument (`make run SEED=n`, `seed` in
+  scenes, sims and bench cases); games add no seed opt of their own.
 - In-game text lives in `src/game/strings.lua`.
 - Sound and saves go through `src/engine/audio/sfx.lua` and
   `src/engine/storage.lua`, which do nothing outside play mode. Gameplay

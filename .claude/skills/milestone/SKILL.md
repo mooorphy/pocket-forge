@@ -70,6 +70,27 @@ Step by step, each under the definition of done in `CLAUDE.md`:
    deviation from the plan and why), a new top row in `docs/progress.md`,
    and the `CLAUDE.md` game section (state line, modules, dev opts, sims).
 
+## 5b. The handheld milestone without a handheld
+
+The milestone that puts the game on the handheld (cover, deploy, a run
+and a bench on the device) needs the RG35XX SP. `make doctor`'s handheld
+section says "not set up yet", or the person says they have none yet:
+
+1. Build everything the Mac can check: the cover (`Game.catalogue`,
+   `make catalogue`, Read `dist/port/MUOS/info/catalogue/External - Ports/box/<title>.png`
+   and the preview), the port (`make package port`: `dist/game.love`,
+   the launcher, `port.json` filled), and `/perf` on the Mac.
+2. In the milestone file, list the device items (deploy, the run on the
+   handheld, `make device-bench`) under "Waiting for the handheld" and
+   leave the status "waiting for the handheld", not done. Same in
+   `docs/progress.md` and the `CLAUDE.md` state line.
+3. Tell them the game is complete on the Mac, and that when the handheld
+   arrives `/setup` (its handheld part) and then `/deploy` finish this
+   milestone; Claude then runs the waiting items and closes it.
+
+In autonomous mode do steps 1 and 2 without asking, then end with step
+3's message.
+
 ## 6. Check-in mode (default)
 
 One message, then wait:
@@ -81,7 +102,10 @@ One message, then wait:
 - The milestone's check-in question.
 
 Their feedback: work it in the way `/playtest` does (map each point to a
-change, show the plan, apply, test). When they are happy: offer the
+change, show the plan, apply, test). When they are happy: set the
+milestone's status to done (check-in passed) in its file, its row in
+`docs/progress.md` (with their verdict in their words and what changed
+from the feedback) and the `CLAUDE.md` state line, then offer the
 commit ("Save this state as a commit? It is your undo point."), message
 `<Title>: milestone <n>, <name>`, paths staged by name, never pushed.
 Then: "next: `/milestone <n+1>`" or, after the last one, `/deploy` and a
@@ -102,4 +126,4 @@ Stop and ask when:
 
 The milestone that puts the game on the handheld needs the person (the
 Ports menu, a full run): in autonomous mode stop before it and say what
-they do.
+they do; without a handheld, follow 5b.

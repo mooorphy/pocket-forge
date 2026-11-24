@@ -23,9 +23,9 @@ see.
 ## Round 1: the game
 
 1. Core loop: what the player does over and over (two to three options
-   that read the pitch differently, e.g. for fishing: "cast, wait for the
-   bite, reel in" / "sail between spots, then fish" / "fish and sell to
-   upgrade the rod").
+   that read the pitch differently, e.g. for a lighthouse keeper: "sweep
+   the beam to guide ships past the rocks" / "steer one ship at a time
+   through the bay" / "keep the lamp fuelled between storms").
 2. The player character: who or what they play (a creature, a person, a
    vehicle, a cursor), with one trait that shows in play.
 3. Structure: levels in order / rounds with a score / endless with rising
@@ -44,9 +44,9 @@ one of the questions).
 2. Difficulty: relaxed (no lives, forgiving) / balanced / hard (precise,
    few mistakes allowed). Recommended from the mood.
 3. Session length: about 3 / 5 to 10 / 15 minutes for a run or a level.
-4. The one twist that makes it this game (e.g. "rare fish only bite at
-   dusk" means a day clock that drives the bites): name it, offer two
-   ways to make it play.
+4. The one twist that makes it this game (e.g. "the sea is dark" means
+   rocks show only in the beam or a lightning flash, so the player
+   remembers them): name it, offer two ways to make it play.
 
 ## Round 3: look and sound
 

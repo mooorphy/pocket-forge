@@ -12,7 +12,8 @@ here) live in `docs/local/predecessor.md`. That file is excluded from git via
 ## Goal
 
 A friend clicks "Use this template", opens Claude Code and runs
-`/new-game "a fishing game where the rare fish only bite at dusk"`. A short
+`/new-game "a lighthouse keeper keeps ships off the rocks through a stormy night"`
+(until 2026-11-24 the example was a fishing game at dusk). A short
 grill refines the idea, Claude builds the game milestone by milestone, and the
 result runs on an RG35XX SP from the Ports menu. A demo game, **Lumen**, ships
 as the worked example.
@@ -23,10 +24,10 @@ as the worked example.
 |---|---|---|
 | 1 | Repo model | GitHub template repo, one game per repo. Friend uses "Use this template", opens Claude Code, runs `/new-game`. |
 | 2 | Genre scope | Any 2D genre on a genre-neutral shared core. The demo platformer is one example; other genres get new gameplay modules on the same core, guided by a doc on adding a genre. |
-| 3 | Audience | Non-coders on macOS with Claude Code and an RG35XX SP. macOS first-class, Linux best-effort, Windows unsupported. Claude does all coding; friends judge by playing. |
-| 4 | Device scope | Guaranteed: RG35XX SP on muOS, PortMaster port, deploy over Wi-Fi SSH and SD card. Other H700 devices (RG35XX 2024, Plus, H, 40XX) documented as likely working but untested. |
+| 3 | Audience | Non-coders with a coding agent and a Linux Anbernic handheld (decision 4). Computers: macOS and Linux first-class, Windows through WSL2 best-effort, native Windows unsupported. Agents: Claude Code is the tested path; Codex and Gemini CLI best-effort through the shared skills and `AGENTS.md`, each called supported only after one dry run. The agent does all coding; friends judge by playing. (Changed 2026-11-24: was macOS first-class with Claude Code only; the work is milestone M6.) |
+| 4 | Device scope | Every Linux Anbernic handheld that runs PortMaster ports: the H700 family (RG35XX Plus, H, SP, 2024, RG40XX H and V, RG28XX, RG34XX, RG CubeXX), RK3566 (RG353 series, RG503, RG ARC) and RK3326 (RG351 series), on muOS, Knulli, ROCKNIX and ArkOS. The game stays 213x160, scaled by whole numbers with black borders on any screen; the budget is set by the slowest chip (RK3326); no per-device code paths. Deploy finds the firmware over SSH and uses its ports folder; covers in PortMaster's format plus muOS's catalogue; sleep by wall-clock gap everywhere, muOS's marker on top. Tested on the RG35XX SP (muOS); every other device is "built for, untested" until someone reports it working. Android-only models (RG405M, RG556, RG406V and H, RG Cube, ...) are unsupported: PortMaster ports do not run there. (Changed 2026-11-24: was the SP guaranteed, other H700 devices likely; the work is milestone M5.) |
 | 5 | Autonomy | Friend chooses in the grill: (a) milestones with screenshot check-ins (default: build a milestone, `make check`, show screenshots and "try it: make run", ask "next?") or (b) fully autonomous to the end (opt-in, labelled risky). |
-| 6 | Grill source | Own self-contained skill in the repo (`.claude/skills/new-game/`), no plugin dependency. |
+| 6 | Grill source | Own self-contained skill in the repo, no plugin dependency. Skills follow the Agent Skills standard (`SKILL.md`): today in `.claude/skills/`; from M6 one copy in `.agents/skills/` (read by Codex and, as an alias, Gemini CLI) with `.claude/skills` pointing there; project instructions in `AGENTS.md` with `CLAUDE.md` and `GEMINI.md` pointing to it; Claude-only features (`AskUserQuestion`, `$ARGUMENTS`, `disable-model-invocation`, hooks) get plain fallbacks the other agents can follow. (Changed 2026-11-24.) |
 | 7 | Art | Procedural pixel art in Lua from a palette, one atlas, no image files. The grill offers 3-4 palette presets or a custom palette. PNG import is a possible later addition, not now. |
 | 8 | Language | Code, comments, docs in English. In-game text in one language per game, asked by the grill, default English. All in-game text in the game's `strings.lua`. The font must cover the chosen language (Silkscreen covers Latin-1). |
 | 9 | Core API | A small **game contract** every game implements: `new(seed, opts)`, `step(actions)`, `snapshot()` (for sim asserts), shot scenes, a bench sweep hook. Sim DSL, replay codec, shot mode and bench talk only to this contract, never to game internals. |
@@ -41,8 +42,8 @@ as the worked example.
 | 18 | Grill tree | Must settle: pitch, core loop, controls on the 7 buttons (D-pad, A, B, X, Y, Start, Select), player character(s), win/lose, structure (levels/rounds/endless), session length (3-15 min), difficulty, palette preset and mood, music/sfx mood, in-game language, title, gift mode, autonomy mode. A feasibility gate steers away from what device or engine can't do (3D, online, huge worlds) and from recreating existing commercial games (names, characters, look). Rounds of max 4 questions, each with a recommended answer so "accept all" works; target 3-5 rounds. |
 | 19 | Game docs | The grill writes `docs/game.md` (spec) and `docs/milestones/m<n>.md`; `docs/progress.md` tracks state. `CLAUDE.md` has a fixed engine/hardware part (Lua 5.1, 60 Hz fixed timestep, budgets, input action layer, no `love` in core) and a game part that `/new-game` fills. Hooks stay: format + lint on edit, `make check` on stop, edits outside the repo blocked. |
 | 20 | Names | Repo `pocket-forge`, demo game `Lumen`. |
-| 21 | Build plan | `~/workspace/pocket-forge`, fresh `git init`, 5 milestones (below), each spec'd in `docs/milestones/` and implemented plan-first with an OK. |
-| 22 | Acceptance | Before going public: `/new-game` end to end with two non-platformer prompts (the fishing-at-dusk example and one top-down idea), both playable on the SP via the Ports menu; `/setup` from zero in a fresh macOS user account; grep/secret scan for predecessor and personal data (word list in `docs/local/predecessor.md`). |
+| 21 | Build plan | `~/workspace/pocket-forge`, fresh `git init`, 7 milestones (below; 5 until 2026-11-24), each spec'd in `docs/milestones/` and implemented plan-first with an OK. |
+| 22 | Acceptance | Before going public: `/new-game` end to end with two non-platformer prompts (the lighthouse example from the README, from scratch in a fresh template copy, and one top-down idea), both playable on the SP via the Ports menu; `/setup` from zero in a fresh macOS user account; grep/secret scan for predecessor and personal data (word list in `docs/local/predecessor.md`). |
 | 23 | Engine updates | None for now (YAGNI). Template copies are independent; a CHANGELOG records device lessons. An `/update-engine` skill only if actually needed later. |
 | 24 | Skills | Six skills in `.claude/skills/`, no prefix, listed in the README as the friend's journey: `/setup`, `/new-game` (grill, spec, milestones, autonomy choice), `/milestone <n>`, `/playtest`, `/perf`, `/deploy`. The predecessor's bootstrap command is dropped. Bench output names come from the contract (the predecessor's perf command read a stale path built from level and character). |
 
@@ -62,12 +63,29 @@ a friend's game gets that folder).
 3. **M3 Device.** Port files, launcher, gptokeyb mapping, deploy SSH/SD,
    device logs, device bench, catalogue art, sleep/wake, input merge
    (`m3.md`). Gift mode (decision 11) moved out on
-   2026-11-23: later, its own milestone after M5 or dropped.
+   2026-11-23: later, its own milestone after M7 or dropped.
 4. **M4 Friend journey.** `/setup` + `make doctor`, `/new-game` grill,
    `/milestone`, `/playtest`, `/perf`, `/deploy`, README, CLAUDE.md template,
    "adding a genre" doc, palette presets, `examples/` handling (`m4.md`).
-5. **M5 Dogfood + publish.** Acceptance from decision 22, LICENSE and git
-   author, then publish (push only after the developer's explicit yes).
+5. **M5 Devices** (added 2026-11-24). Every Linux Anbernic handheld with
+   PortMaster on muOS, Knulli, ROCKNIX and ArkOS (decision 4): fullscreen
+   at any resolution with integer scaling, firmware detection in deploy,
+   logs and `make doctor`, PortMaster's cover format, sleep without
+   muOS's marker, the budget for the slowest chip, the README's device
+   table. Spec'd plan-first when it starts.
+6. **M6 Platforms and agents** (added 2026-11-24). Linux first-class and
+   Windows through WSL2 (decision 3): `/setup` and `make doctor` per
+   system (apt, dnf, pacman; the LÖVE 11.5 AppImage), `LOVE_BIN`
+   detection, SD eject and clipboard per system. Codex and Gemini CLI
+   (decisions 3 and 6): skills moved to `.agents/skills/` with
+   `.claude/skills` pointing there, `AGENTS.md` as the instructions with
+   `CLAUDE.md` and `GEMINI.md` pointing to it (`tools/examples.sh` writes
+   the game section there), plain fallbacks for Claude-only features, a
+   `make check` step where hooks are missing; one dry run per agent.
+   Spec'd plan-first when it starts.
+7. **M7 Dogfood + publish** (was M5, then M6). Acceptance from decision 22,
+   LICENSE and git author, then publish (push only after the developer's
+   explicit yes).
 
 ## Publishing safety (every milestone)
 
@@ -77,7 +95,7 @@ Git history goes public as is, so every commit must already be clean:
   tracked file or commit message. Example IPs use the documentation range
   (`192.0.2.x`).
 - The word list for the scan lives in `docs/local/predecessor.md`; run the
-  scan before each commit, not only in M5.
+  scan before each commit, not only in M7.
 - The git author for this repo must be set to the public identity before the
   first commit (open item, see M1).
 

@@ -87,7 +87,7 @@ An adventure, a dungeon crawler, a twin-stick style game on the D-pad.
 
 ## Sketch: a one-screen game (fishing, puzzles, cards)
 
-The fishing example ("rare fish only bite at dusk") or any single-screen
+A fishing game where rare fish only bite at dusk, or any single-screen
 game built on states and timing.
 
 - Genre modules: a state machine for the round (cast, wait, bite, reel,
