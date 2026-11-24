@@ -48,7 +48,10 @@ as the worked example.
 
 ## Milestones
 
-1. **M1 Core + contract + tools** (`docs/milestones/m1.md`). Extract the
+Specs in `docs/forge/milestones/` (moved from `docs/milestones/` in M4 so
+a friend's game gets that folder).
+
+1. **M1 Core + contract + tools** (`m1.md`). Extract the
    generic core, define the game contract, rebuild sim/replay/shot/bench on
    it, keep the hooks, Makefile, lint, tests, `make check`. A trivial stub
    game proves the contract.
@@ -58,11 +61,11 @@ as the worked example.
    replays.
 3. **M3 Device.** Port files, launcher, gptokeyb mapping, deploy SSH/SD,
    device logs, device bench, catalogue art, sleep/wake, input merge
-   (`docs/milestones/m3.md`). Gift mode (decision 11) moved out on
+   (`m3.md`). Gift mode (decision 11) moved out on
    2026-11-23: later, its own milestone after M5 or dropped.
 4. **M4 Friend journey.** `/setup` + `make doctor`, `/new-game` grill,
    `/milestone`, `/playtest`, `/perf`, `/deploy`, README, CLAUDE.md template,
-   "adding a genre" doc, palette presets, `examples/` handling.
+   "adding a genre" doc, palette presets, `examples/` handling (`m4.md`).
 5. **M5 Dogfood + publish.** Acceptance from decision 22, LICENSE and git
    author, then publish (push only after the developer's explicit yes).
 

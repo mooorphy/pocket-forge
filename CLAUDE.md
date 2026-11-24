@@ -2,8 +2,9 @@
 
 A template for small 2D games (LÖVE 11.5 / Lua) that run on an Anbernic
 RG35XX SP handheld. Claude writes all code; the player judges by playing.
-Plan and decisions: `docs/plan.md`. Milestone specs: `docs/milestones/`.
-Progress: `docs/progress.md` (newest on top).
+The game's spec, milestones and progress file are named in the game
+section at the end. The template's own build history (plan, milestones
+M1 to M5, progress) is in `docs/forge/`.
 
 ## Engine and hardware (fixed)
 
@@ -32,7 +33,7 @@ to this contract.
 
 | Command | What it does |
 |---|---|
-| `make run [OPTS="k=v ..."] [SEED=n]` | Play. F1 debug overlay, F5 toggles replay recording |
+| `make run [OPTS="k=v ..."] [SEED=n] [GAME=name]` | Play. F1 debug overlay, F5 toggles replay recording. `GAME=lumen` plays `examples/lumen/` (also for `make shot`) |
 | `make fmt` / `make fmt-check` | Format all Lua with stylua / fail if unformatted |
 | `make lint` | luacheck (`src/core/` may not use `love`) |
 | `make test` | busted unit tests in `tests/unit/` (LuaJIT, no LÖVE) |
@@ -50,6 +51,9 @@ to this contract.
 | `make device-logs [TARGET=…]` | the game's `log.txt` from the handheld (with `sd` also bench results) |
 | `make device-bench [CASE=…] [TARGET=…]` | bench cases on the handheld, one process each; start "<title> Bench" from the Ports menu; results in `out/device-bench-<case>.json` |
 | `make rocks` | Rebuild the local luacheck/busted tree `.rocks/` |
+| `make remove-examples [YES=1]` | Delete `examples/` after a confirmation (they stay in git history) |
+| `make doctor` | Check this computer (fails on a problem) and the handheld (reported only), each problem with its fix; `/setup` fixes them |
+| `make shot SCENE=presets` | One sheet per palette preset to `out/shots/presets_<name>.png` |
 
 Toolchain: Homebrew `lua` is 5.5 and breaks luacheck, so lint and tests run
 on LuaJIT with luacheck and busted in the gitignored `.rocks/` tree. The
@@ -77,9 +81,29 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
 - `src/game/`: the game. `init.lua` implements the contract; `config.lua`
   holds every game tunable; `palette.lua`, `strings.lua` (all in-game
   text), `sounds.lua` (synth presets per event), `songs.lua` (music
-  loops and ambience beds in render order); logic modules stay free of `love`
-  so busted can test them.
-- `tests/unit/core/` (engine), `tests/unit/game/`, `tests/sim/`, `tests/replays/`.
+  loops and ambience beds in render order). Only the drawing files may use
+  `love` (luacheck: `view.lua`, `view/`, `screens.lua`, `cover.lua`);
+  everything else stays pure so busted can test it.
+- `tests/unit/core/` (engine), `tests/unit/template/` (the game skeleton),
+  `tests/unit/game/`, `tests/sim/`, `tests/replays/`.
+- `examples/<name>/`: reference games, not packaged, linted or checked;
+  `examples/<name>/game/` stands in for `src/game/` with `GAME=<name>`
+  (`src/engine/game_alias.lua`). `tools/examples.sh` moves the demo there
+  and installs the skeleton (`move`) or deletes `examples/` (`remove`).
+- `.claude/skills/new-game/skeleton/`: the smallest game on the contract,
+  copied into the repo by `tools/examples.sh move`; linted and run headless
+  by `tests/unit/template/`.
+- `presets/`: palette presets (`palettes/<name>.lua`, complete
+  `palette.lua` files that `/new-game` copies) on the shared role set in
+  `roles.lua`; `src/engine/presets_sheet.lua` draws their sheets.
+  `tests/unit/template/presets_spec.lua` keeps them complete and readable.
+- `.claude/skills/<name>/SKILL.md`: the friend's journey (below);
+  `new-game/` also holds the feasibility gate, the grill, the doc
+  templates and the skeleton. `tools/doctor.sh` is `make doctor`.
+  `docs/adding-a-genre.md`: how a game of a new genre is built on the
+  contract. `README.md` (for the friend), `CHANGELOG.md` (changes and
+  device lessons; add lessons there).
+- `docs/forge/`: the template's own plan, milestone specs and progress.
 - `tools/`: LuaJIT CLI tools (sound export, game check, port), `device.sh`
   (deploy, logs; settings in the gitignored `tools/device.env`, template
   `device.env.example`), `port/launcher.sh` (PortMaster launcher
@@ -115,18 +139,39 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
 2. Relevant sim scenarios added or updated; replays re-recorded if gameplay
    changed on purpose.
 3. If visuals changed: `make shot`, open the PNGs and review them.
-4. `docs/progress.md` updated.
+4. The progress file named in the game section updated.
 
 ## Workflow
 
 - Hooks (`.claude/settings.json`): `.lua` edits are formatted and linted
   immediately; edits outside the repo are blocked; on stop, `make check`
   runs when the tree has changes.
-- Commit only when the developer asks; never push without an explicit yes.
+- Commit only when the developer asks, or when they accept a skill's
+  commit offer at the end of `/new-game` or a milestone (autonomous mode
+  commits each finished milestone). Stage paths by name; never push
+  without an explicit yes.
 
-## Game: Lumen (Milestone 2, done)
+## Friend journey (skills)
 
-A small platformer in a night forest (spec: `docs/milestones/m2.md`). One
+The person making the game is usually not a programmer: they play and
+say what they think, Claude does the rest. The skills, in order:
+`/setup` (Mac and handheld ready; re-runnable), `/new-game "<pitch>"`
+(feasibility gate, grill, spec and milestones, the demo to `examples/`),
+`/milestone <n>` (build, test, check-in or autonomous), `/playtest`
+(feedback to changes), `/perf` (bench against the handheld's budget),
+`/deploy` (onto the Ports list, log back). Follow a skill's steps when
+the person asks for what it covers, even without the slash command.
+
+<!-- game:start -->
+## Game: Lumen (the demo)
+
+The template ships with Lumen in `src/game/`; `/new-game` moves it to
+`examples/lumen/` (`tools/examples.sh move`). While the template itself
+is being built, its plan is `docs/forge/plan.md`, the milestone specs are
+in `docs/forge/milestones/` and progress goes to `docs/forge/progress.md`
+(newest on top).
+
+A small platformer in a night forest (spec: `docs/forge/milestones/m2.md`). One
 creature, the wisp-fox, a cute chibi monster: A jumps, the D-pad runs, B
 is an air dash that defeats enemies, Down ducks (Left/Right crawls). Motes
 are the score, lanterns are checkpoints, the great lantern ends a level;
@@ -232,3 +277,4 @@ the camera and the vertical backdrop).
   prove it with a sim. It takes about 0.7 s for four levels: targets are
   indexed by column, `tools/game_check.lua` raises LuaJIT's trace limits,
   the no-dash cache graph only simulates moves near caches.
+<!-- game:end -->

@@ -4,6 +4,8 @@
 --   replay:<file>:<frame>    tests/replays/<file>.lua played up to <frame>
 --   catalogue                the Ports menu box and preview (Game.catalogue)
 --                            into <out>/box/ and <out>/preview/
+--   presets                  a sheet per palette preset (presets/palettes/)
+--   palette                  the same sheet for the game's own palette
 -- A scene runs `frames` fixed steps (--frames overrides) with its optional
 -- input timeline, then draws once.
 local config = require("src.config")
@@ -15,6 +17,7 @@ local app = require("src.engine.app")
 local input = require("src.engine.input")
 local replay = require("src.engine.modes.replay")
 local screen = require("src.engine.render.screen")
+local presetsSheet = require("src.engine.presets_sheet")
 
 local shot = {}
 
@@ -127,6 +130,21 @@ function shot.load(opts)
     if opts.target == "catalogue" then
         renderCatalogue(opts.out or "out/catalogue")
         return app.finish(0)
+    end
+    if opts.target == "presets" then
+        local out = opts.out or "out/shots"
+        local n = presetsSheet.render(out, screen.begin, function(path)
+            save(path)
+            print("shot " .. path)
+        end)
+        return app.finish(n > 0 and 0 or 1)
+    end
+    if opts.target == "palette" then
+        local path = (opts.out or "out/shots") .. "/palette.png"
+        local ok, msg =
+            presetsSheet.renderGame(path, require("src.game.palette"), screen.begin, save)
+        print(ok and ("shot " .. path) or ("FAIL " .. msg))
+        return app.finish(ok and 0 or 1)
     end
     local names = {}
     if opts.target == "all" then

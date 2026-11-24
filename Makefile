@@ -4,7 +4,7 @@ LUAJIT_DIR ?= $(shell brew --prefix luajit 2>/dev/null)
 ROCKS_TREE := .rocks
 LUACHECK := $(ROCKS_TREE)/bin/luacheck
 BUSTED := $(ROCKS_TREE)/bin/busted
-LUA_PATHS := main.lua conf.lua src tests tools
+LUA_PATHS := main.lua conf.lua src tests tools presets .claude/skills
 SHELL_SCRIPTS := $(wildcard .claude/hooks/*.sh tools/*.sh tools/port/*.sh)
 
 SCENE ?= all
@@ -13,13 +13,15 @@ OPTS ?=
 SEED ?=
 FRAMES ?=
 TARGET ?= ssh
+GAME ?=
+YES ?=
 
 .PHONY: run fmt fmt-check lint test game-check sim replays sounds shot bench check package shellcheck rocks \
-	port catalogue deploy device-logs device-bench
+	port catalogue deploy device-logs device-bench remove-examples doctor
 
-# OPTS="key=value ..." are passed to the game's new(seed, opts).
+# OPTS="key=value ..." are passed to the game's new(seed, opts); GAME=<name> plays examples/<name>/.
 run:
-	"$(LOVE_BIN)" . $(foreach o,$(OPTS),--opt $(o)) $(if $(SEED),--seed $(SEED))
+	POCKET_FORGE_GAME="$(GAME)" "$(LOVE_BIN)" . $(foreach o,$(OPTS),--opt $(o)) $(if $(SEED),--seed $(SEED))
 
 fmt:
 	stylua $(LUA_PATHS)
@@ -48,7 +50,7 @@ sounds:
 
 shot:
 	@mkdir -p out/shots
-	"$(LOVE_BIN)" . --shot "$(SCENE)" --out out/shots $(if $(FRAMES),--frames $(FRAMES))
+	POCKET_FORGE_GAME="$(GAME)" "$(LOVE_BIN)" . --shot "$(SCENE)" --out out/shots $(if $(FRAMES),--frames $(FRAMES))
 
 bench:
 	@mkdir -p out
@@ -90,3 +92,11 @@ shellcheck:
 rocks:
 	luarocks --lua-version 5.1 --lua-dir="$(LUAJIT_DIR)" --tree $(ROCKS_TREE) install luacheck
 	luarocks --lua-version 5.1 --lua-dir="$(LUAJIT_DIR)" --tree $(ROCKS_TREE) install busted
+
+# Checks this computer (and the handheld, when tools/device.env exists); /setup fixes what it finds.
+doctor:
+	@LOVE_BIN="$(LOVE_BIN)" sh tools/doctor.sh
+
+# Deletes examples/ (they stay in git history); YES=1 skips the question.
+remove-examples:
+	@YES="$(YES)" sh tools/examples.sh remove

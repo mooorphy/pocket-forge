@@ -10,7 +10,13 @@
       "Bash(luajit *)",
       "Bash(git status *)",
       "Bash(git diff *)",
-      "Bash(git log *)"
+      "Bash(git log *)",
+      "Bash(brew install *)",
+      "Bash(curl -fL -o * https://github.com/love2d/love/releases/download/11.5/love-11.5-macos.zip)",
+      "Bash(shasum -a 256 *)",
+      "Bash(ditto -x -k * /Applications/)",
+      "Bash(xattr -dr com.apple.quarantine /Applications/love.app)",
+      "Bash(/Applications/love.app/Contents/MacOS/love --version)"
     ],
     "deny": [
       "Bash(rm -rf *)",

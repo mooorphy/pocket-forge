@@ -1,5 +1,5 @@
 #!/bin/sh
-# Device commands for the PortMaster port (docs/milestones/m3.md). Run by
+# Device commands for the PortMaster port (docs/forge/milestones/m3.md). Run by
 # the Makefile after `make package port`:
 #   deploy        copy dist/game.love and dist/port/ onto the device
 #   device-logs   print the game's log.txt and any bench results

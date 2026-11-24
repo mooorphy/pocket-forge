@@ -1,0 +1,64 @@
+# Changelog
+
+What changed in the template, milestone by milestone, and what the
+handheld taught along the way. Games made from the template are
+independent copies; when a lesson here matters for yours, ask Claude to
+port it by hand.
+
+## M4: friend journey (2026-11-23)
+
+- Skills for the whole journey: `/setup`, `/new-game`, `/milestone`,
+  `/playtest`, `/perf`, `/deploy`.
+- `make doctor`: checks the Mac and the handheld, each problem with its
+  fix.
+- `/new-game` moves the demo to `examples/lumen/` and installs a minimal
+  game skeleton; `make run GAME=lumen` still plays the demo,
+  `make remove-examples` deletes it.
+- Four palette presets (night, dusk, meadow, ember) on one shared role
+  set; `make shot SCENE=presets` and `SCENE=palette` draw their sheets.
+- `docs/adding-a-genre.md`, this changelog, the README; the template's
+  own build history moved to `docs/forge/`.
+
+## M3: device (2026-11-23)
+
+- PortMaster port from `src/game/meta.lua` (`make port`), the Ports list
+  cover from the game (`Game.catalogue`, `make catalogue`).
+- `make deploy` over Wi-Fi SSH or to the SD card, `make device-logs`,
+  `make device-bench` (each case in its own process on the handheld).
+- muOS sleep handling, a startup log on the device, Quit in the demo's
+  pause menu.
+
+## M2: Lumen (2026-11-23)
+
+- The demo: a platformer with one creature, three levels, a two-phase
+  boss, light map, ambient particles, title, prologue, pause, saves,
+  sound effects and music, all generated in code.
+- Engine: saves, volume, synthesized music and ambience, sprite kit, UI
+  widgets and fades; the reachability check for platformer levels.
+
+## M1: core and contract (2026-11-19)
+
+- The game contract and the tools on it: play with replay recording,
+  sims, replays, screenshots, benchmark, `make check` with hooks.
+
+## Device lessons (RG35XX SP, muOS 2606)
+
+- LÖVE 11.5 from PortMaster's `love_11.5` runtime, OpenGL ES 3.2 on the
+  Mali-G31; the game starts in about 1.7 s (`Game.load` about 1.6 s,
+  roughly ten times the Mac).
+- Input arrives twice, as gamepad events and as gptokeyb keys, within a
+  millisecond; the engine merges them per frame. Start arrives only as
+  the gamepad button.
+- muOS sleep keeps the game running at full speed with the screen off:
+  the engine polls `/run/muos/recent_wake`, pauses the game and its
+  audio, and treats a wall-clock gap as a wake. Audio left running makes
+  odd noises after a wake.
+- With vsync off, every bench case on the handheld reads about 8.7 ms
+  average: that is the floor of presenting a frame, not the game's cost.
+- muOS keeps Ports list covers in memory: a new cover shows after a
+  reboot.
+- Starting a game over SSH does not work (the muOS frontend owns the
+  screen); start it from the Ports list.
+- The handheld has no `scp`; deploys use rsync.
+- macOS blocks local network access per app: SSH fails with "No route to
+  host" until the terminal app has the Local Network permission.
