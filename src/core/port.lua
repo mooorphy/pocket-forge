@@ -95,13 +95,22 @@ local function jsonList(list)
     return "[" .. table.concat(parts, ", ") .. "]"
 end
 
--- PortMaster's port.json (version 3).
+-- The top-level entries of the install zip, in PortMaster's layout: the
+-- launcher and the game folder (port.json, gameinfo.xml, cover.png,
+-- screenshot.png, the gptk file and game.love inside). PortMaster refuses
+-- a zip without a top-level script or folder and warns about scripts inside
+-- the folder; the bench launcher stays out (deploy adds it).
+function Port.zipItems(meta)
+    return { Port.launcherName(meta), meta.id .. "/" }
+end
+
+-- PortMaster's port.json (version 4).
 function Port.json(meta, porter)
     local lines = {
         "{",
-        '    "version": 3,',
+        '    "version": 4,',
         ('    "name": %s,'):format(jsonString(meta.id .. ".zip")),
-        ('    "items": %s,'):format(jsonList({ Port.launcherName(meta), meta.id })),
+        ('    "items": %s,'):format(jsonList(Port.zipItems(meta))),
         ('    "items_opt": %s,'):format(jsonList({ Port.benchName(meta) })),
         '    "attr": {',
         ('        "title": %s,'):format(jsonString(meta.title)),
@@ -112,11 +121,42 @@ function Port.json(meta, porter)
         '        "image": {},',
         '        "rtr": true,',
         '        "exp": false,',
-        '        "runtime": ["love_11.5"],',
+        -- Empty: love_11.5 ships inside PortMaster (runtimes/love_11.5/);
+        -- listed here, PortMaster would look for a downloadable squashfs.
+        '        "runtime": [],',
+        '        "store": [],',
+        '        "availability": "full",',
         '        "reqs": [],',
         '        "arch": ["aarch64"]',
         "    }",
         "}",
+    }
+    return table.concat(lines, "\n") .. "\n"
+end
+
+local XML_ENTITIES =
+    { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&apos;" }
+
+local function xml(s)
+    return (s:gsub("[&<>\"']", XML_ENTITIES))
+end
+
+-- gameinfo.xml: PortMaster merges it into EmulationStation's gamelist.xml
+-- (on muOS into the catalogue: box, preview, text) when it installs the zip.
+-- Paths are relative to the ports folder.
+function Port.gameinfo(meta, porter)
+    local lines = {
+        '<?xml version="1.0"?>',
+        "<gameList>",
+        "    <game>",
+        ("        <path>./%s</path>"):format(xml(Port.launcherName(meta))),
+        ("        <name>%s</name>"):format(xml(meta.title)),
+        ("        <desc>%s</desc>"):format(xml(meta.desc)),
+        ("        <developer>%s</developer>"):format(xml(porter)),
+        ("        <genre>%s</genre>"):format(xml(meta.genres[1])),
+        ("        <image>./%s/cover.png</image>"):format(xml(meta.id)),
+        "    </game>",
+        "</gameList>",
     }
     return table.concat(lines, "\n") .. "\n"
 end

@@ -72,7 +72,8 @@ a friend's game gets that folder).
    at any resolution with integer scaling, firmware detection in deploy,
    logs and `make doctor`, PortMaster's cover format, sleep without
    muOS's marker, the budget for the slowest chip, the README's device
-   table. Spec'd plan-first when it starts.
+   table (`m5.md`). A second firmware on the SP (phase C) was dropped on
+   2026-12-05: muOS is the only tested firmware.
 6. **M6 Platforms and agents** (added 2026-11-24). Linux first-class and
    Windows through WSL2 (decision 3): `/setup` and `make doctor` per
    system (apt, dnf, pacman; the LÖVE 11.5 AppImage), `LOVE_BIN`

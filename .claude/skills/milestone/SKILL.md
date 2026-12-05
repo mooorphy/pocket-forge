@@ -73,13 +73,14 @@ Step by step, each under the definition of done in `CLAUDE.md`:
 ## 5b. The handheld milestone without a handheld
 
 The milestone that puts the game on the handheld (cover, deploy, a run
-and a bench on the device) needs the RG35XX SP. `make doctor`'s handheld
+and a bench on the device) needs the handheld. `make doctor`'s handheld
 section says "not set up yet", or the person says they have none yet:
 
 1. Build everything the Mac can check: the cover (`Game.catalogue`,
-   `make catalogue`, Read `dist/port/MUOS/info/catalogue/External - Ports/box/<title>.png`
-   and the preview), the port (`make package port`: `dist/game.love`,
-   the launcher, `port.json` filled), and `/perf` on the Mac.
+   `make catalogue`, Read `dist/port/<id>/cover.png` and
+   `screenshot.png`), the port (`make zip`: `dist/<id>.zip` with the
+   launcher, `port.json` and `gameinfo.xml` filled), and `/perf` on the
+   Mac.
 2. In the milestone file, list the device items (deploy, the run on the
    handheld, `make device-bench`) under "Waiting for the handheld" and
    leave the status "waiting for the handheld", not done. Same in

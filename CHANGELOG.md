@@ -5,6 +5,29 @@ handheld taught along the way. Games made from the template are
 independent copies; when a lesson here matters for yours, ask Claude to
 port it by hand.
 
+## M5: devices (2026-12-05)
+
+- Built for every Linux Anbernic handheld with PortMaster on muOS,
+  Knulli, ROCKNIX and ArkOS; tested on the RG35XX SP with muOS only (the
+  README's device table).
+- The game fills any handheld screen with whole-number scaling and black
+  borders; `make shot SCREEN=<w>x<h>|all` shows it as each screen would.
+- The bench reports CPU time next to the frame time; its budget (6 ms
+  average) is half the frame budget, for the slower RK3326 chip.
+- `/setup` and `/deploy` cover each firmware's SSH switch, login and
+  where the game shows up.
+- `make port` writes PortMaster's own layout; `make zip` builds the
+  install zip (copy it into PortMaster's `autoinstall` folder, or share
+  it); `make zip-install` puts it there on the handheld.
+- Deploy, logs, bench and `make doctor` find the firmware (muOS, Knulli,
+  ROCKNIX, ArkOS) and its folders by themselves.
+- Lesson: LÖVE 11.5 ships inside PortMaster. A port that lists
+  `love_11.5` under `runtime` in `port.json` makes PortMaster look for a
+  downloadable runtime and log "Unknown runtime love_11.5.squashfs" on
+  install; leave `runtime` empty.
+- Lesson: on muOS, PortMaster's install also writes `<title>-pre.png`
+  next to the catalogue art; the cover still shows.
+
 ## M4: friend journey (2026-11-24)
 
 - Skills for the whole journey: `/setup`, `/new-game`, `/milestone`,

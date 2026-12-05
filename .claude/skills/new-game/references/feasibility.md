@@ -6,10 +6,13 @@ that works; never just refuse.
 
 ## The handheld
 
-- Anbernic RG35XX SP: 640x480 screen, the game draws at 213x160 and
-  scales 3x. About 35 characters of text per line, 14 lines at most.
-- CPU about ten times slower than a Mac, 1 GB RAM, 60 frames per second
-  fixed. Budget per frame: 12 ms average, 40 draw calls.
+- Linux Anbernic handhelds with PortMaster (tested: RG35XX SP). The game
+  draws at 213x160 and scales by whole numbers (3x on the usual 640x480
+  screen, 2x on the RG351P and M). About 35 characters of text per line,
+  14 lines at most.
+- CPU many times slower than a Mac (the slowest chip, RK3326, slower
+  still), 1 GB RAM, 60 frames per second fixed. Budget per frame: 12 ms
+  average, 6 ms of CPU time, 40 draw calls.
 - Buttons only: D-pad, A, B, X, Y, Start, Select. No analog stick, touch,
   mouse, keyboard, camera, microphone or motion sensor.
 - One player at a time on one handheld. Two people can share it in turns

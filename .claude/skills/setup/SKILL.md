@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Makes this Mac ready for pocket-forge (Homebrew tools, LÖVE 11.5, the lint and test tree, git identity), then, when the RG35XX SP is at hand, Wi-Fi, SSH and a first deploy to its Ports menu. Re-runnable; starts from `make doctor` and fixes only what it reports.
+description: Makes this Mac ready for pocket-forge (Homebrew tools, LÖVE 11.5, the lint and test tree, git identity), then, when the handheld is at hand (muOS, Knulli, ROCKNIX or ArkOS with PortMaster), Wi-Fi, SSH and a first install to its Ports menu. Re-runnable; starts from `make doctor` and fixes only what it reports.
 disable-model-invocation: true
 ---
 
@@ -107,56 +107,79 @@ computer is ready: `make run` plays the game in `src/game/`.
 
 ## 7. Handheld now or later?
 
-Ask whether the RG35XX SP is at hand. Later: stop here and tell them to
-run `/setup` again when it is. Without Wi-Fi they can still copy the game
-to the SD card (step 10).
+Ask whether the handheld is at hand, which one it is and which system
+it runs (the boot screen or the main menu names it). Later: stop here
+and tell them to run `/setup` again when it is. Without Wi-Fi they can
+still copy the game to the SD card (step 10).
 
-## 8. Handheld: muOS, Wi-Fi, SSH
+## 8. Handheld: firmware, Wi-Fi, SSH
 
 pocket-forge is tested on the RG35XX SP with muOS 2606 and PortMaster.
-Other H700 handhelds (RG35XX 2024, Plus, H, 40XX) probably work but are
-untested. Menu names below are muOS's; when they see different ones, ask
-what their screen shows rather than guessing.
+Knulli, ROCKNIX and ArkOS are built for but untested (README, Supported
+handhelds): say so, and that their report helps. Android firmwares and
+other systems: stop, PortMaster ports do not run there; installing a
+supported firmware is outside this skill (the firmware's own guide
+covers it). Menu names below come from each firmware's docs; when they
+see different ones, ask what their screen shows rather than guessing.
 
-1. muOS with PortMaster: in the main menu, Applications should list
-   PortMaster. If the handheld runs a different system, stop: installing
-   muOS is outside this skill (muOS's own guide covers it).
-2. Wi-Fi: Configuration > Network: connect to the same network as the
-   Mac. The network screen shows the handheld's IP address once
-   connected; ask them to read it out.
-3. SSH: Configuration > Web Services > Secure Shell: on.
-4. Copy `tools/device.env.example` to `tools/device.env` and set
-   `DEVICE_HOST` to that address (user `root`, port 22, card `/mnt/mmc`
-   stay as in the example).
+| | muOS | Knulli | ROCKNIX | ArkOS |
+|---|---|---|---|---|
+| PortMaster | Applications > PortMaster | Start > Device Settings > Install Portmaster, then in Ports | ask | ask |
+| IP address | Configuration > Network, once connected | Start > Network settings | ask (Start > Network Settings) | Options > Network Info |
+| SSH on | Configuration > Web Services > Secure Shell | System Settings > Services > SSH | Network Settings (off by default) | Options > Enable Remote Services; again after every reboot |
+| Login | `root` | `root` | `root` | `ark` |
+| Password | `root` | `linux` on older builds; ask | changes on every reboot unless one is set; ask what the screen shows | `ark` |
+
+1. PortMaster installed (row PortMaster). Missing: portmaster.games has
+   the install per firmware; come back after it.
+2. Wi-Fi on the same network as the Mac; ask them to read out the IP
+   address (row IP address).
+3. SSH on (row SSH on).
+4. Copy `tools/device.env.example` to `tools/device.env`, set
+   `DEVICE_HOST` to that address and `DEVICE_USER` to the login (row
+   Login). The firmware and its folders are found by themselves.
 5. Key login, so deploys never ask for a password:
    - No `~/.ssh/id_ed25519.pub` yet: `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519`
      (ask first; it creates their SSH key).
-   - Put `ssh-copy-id root@<address>` on the clipboard; they run it in
-     Terminal, type `yes` to trust the handheld, then its root password
-     (muOS's default is `root`).
+   - Put `ssh-copy-id <login>@<address>` on the clipboard; they run it in
+     Terminal, type `yes` to trust the handheld, then the password (row
+     Password).
 6. `make doctor`. Then by its handheld lines:
    - "No route to host": System Settings > Privacy & Security > Local
      Network: switch on the app running Claude Code (Terminal, iTerm,
      the editor), quit and reopen it, run `/setup` again.
-   - "does not answer": handheld awake, same Wi-Fi, SSH on, address right.
+   - "does not answer": handheld awake, same Wi-Fi, SSH on (ArkOS: after
+     every reboot), address right.
+   - "firmware: found ...": not one of the four; see the top of this step.
    - "no love_11.5 runtime": on the handheld, PortMaster > Options >
      Runtime Manager > love_11.5 > install.
 
-## 9. First deploy over Wi-Fi
+## 9. First install
 
-`make deploy`. Then on the handheld: the Ports list shows the game (its
-title from `src/game/meta.lua`); they start it, play a moment and quit
-(pause menu or Select+Start). If the cover image is missing, it shows after
-a reboot of the handheld (muOS caches covers). Afterwards
-`make device-logs` and look for errors in the log. Done: tell them `/deploy`
-does this from now on.
+Two ways; on muOS take the first, elsewhere the second, because only
+PortMaster's install puts the cover into EmulationStation's list.
+
+- `make deploy`: copies the game over SSH. On muOS the Ports list shows
+  it right away (a missing cover shows after a reboot: muOS caches
+  covers).
+- `make zip-install`: puts `dist/<id>.zip` into PortMaster's autoinstall
+  folder; they open PortMaster once, it installs the game with its cover.
+  Later `make deploy` updates it. If the game is missing on Knulli:
+  Start > Game settings > Update gamelists.
+
+They start it from the Ports list, play a moment and quit (pause menu or
+Select+Start). Afterwards `make device-logs` and look for errors in the
+log. Done: tell them `/deploy` does this from now on.
 
 ## 10. Without Wi-Fi: the SD card
 
-1. They put the handheld's card (the one with muOS, slot 1) into the Mac.
-2. `ls /Volumes`: the card's first partition has `ROMS/` and `MUOS/`.
-   Set `SD_MOUNT=/Volumes/<name>` in `tools/device.env` (create it from
-   the example if needed).
-3. `make deploy TARGET=sd` copies the game and ejects the card. They put
-   it back, start the game from the Ports list, and later
+1. They put the handheld's card with the games into the Mac.
+2. `ls /Volumes`: muOS's first partition has `ROMS/` and `MUOS/`,
+   Knulli's games partition `roms/`, ArkOS's games partition `ports/`
+   at the top. Set `SD_MOUNT=/Volumes/<name>` in `tools/device.env` (create
+   it from the example if needed). ROCKNIX's games partition cannot be
+   written by macOS: use Wi-Fi there.
+3. `make deploy TARGET=sd` (or `make zip-install TARGET=sd`) copies the
+   game and ejects the card. They put it back, start the game from the
+   Ports list (or open PortMaster first for the zip), and later
    `make device-logs TARGET=sd` with the card in the Mac again.

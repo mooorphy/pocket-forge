@@ -22,6 +22,8 @@ source "$controlfolder/control.txt"
 # shellcheck disable=SC1090
 [ -f "${controlfolder}/mod_${CFW_NAME}.txt" ] && source "${controlfolder}/mod_${CFW_NAME}.txt"
 get_controls
+# shellcheck disable=SC2154
+export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 
 # shellcheck disable=SC2154
 GAMEDIR="/$directory/ports/@ID@"

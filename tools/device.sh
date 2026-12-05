@@ -1,12 +1,17 @@
 #!/bin/sh
-# Device commands for the PortMaster port (docs/forge/milestones/m3.md). Run by
-# the Makefile after `make package port`:
-#   deploy        copy dist/game.love and dist/port/ onto the device
+# Device commands for the PortMaster port (docs/forge/milestones/m3.md, m5.md).
+# Run by the Makefile after `make package port`:
+#   deploy        copy the game folder, its launchers and (on muOS) the
+#                 catalogue art to the firmware's places
+#   zip-install   copy dist/<id>.zip into PortMaster's autoinstall folder;
+#                 PortMaster installs it on its next start
 #   device-logs   print the game's log.txt and any bench results
 #   device-bench  run Game.bench cases on the device (CASE=all or a name),
 #                 one process per case, and compare them with the budget
-# TARGET=ssh (default): the handheld over Wi-Fi SSH and rsync.
-# TARGET=sd: the card's first partition mounted on this Mac at $SD_MOUNT.
+# TARGET=ssh (default): the handheld over Wi-Fi SSH and rsync; the firmware
+#   is found over SSH (src/core/firmware.lua).
+# TARGET=sd: the card's games partition mounted on this computer at
+#   $SD_MOUNT; the firmware is found from the folders on it.
 # Settings come from tools/device.env (copy of tools/device.env.example).
 set -eu
 export LC_NUMERIC=C # printf with decimal points
@@ -18,6 +23,7 @@ env_file="$here/device.env"
 TARGET="${TARGET:-ssh}"
 CASE="${CASE:-all}"
 LOVE_BIN="${LOVE_BIN:-/Applications/love.app/Contents/MacOS/love}"
+LUAJIT="${LUAJIT:-luajit}"
 BENCH_WAIT_BASE=120 # seconds until the first result, then per case
 BENCH_WAIT_CASE=45
 
@@ -34,7 +40,8 @@ die() {
 # shellcheck disable=SC1091
 . "$root/dist/port.env"
 
-DEVICE_SD1="${DEVICE_SD1:-/mnt/mmc}"
+# DEVICE_SD1 is the name before M5.
+DEVICE_ROOT="${DEVICE_ROOT:-${DEVICE_SD1:-}}"
 
 need() {
     for var in "$@"; do
@@ -48,6 +55,10 @@ build_id() {
     cat "$root/dist/build.txt" 2>/dev/null || echo "unknown"
 }
 
+firmware() {
+    (cd "$root" && "$LUAJIT" tools/firmware.lua "$@")
+}
+
 # --- SSH target ---------------------------------------------------------------
 
 ssh_opts() {
@@ -56,20 +67,15 @@ ssh_opts() {
 
 dev() {
     # Commands are composed here on purpose and run on the device.
-    # shellcheck disable=SC2046,SC2029
+    # DEVICE_HOST and DEVICE_USER come from device.env.
+    # shellcheck disable=SC2046,SC2029,SC2153
     ssh $(ssh_opts) "$DEVICE_USER@$DEVICE_HOST" "$@"
 }
 
 ssh_check() {
     need DEVICE_HOST DEVICE_USER
     dev true 2>/dev/null ||
-        die "cannot reach $DEVICE_USER@$DEVICE_HOST over SSH. Is the device on and on Wi-Fi, SSH enabled in muOS, the key installed? On macOS the terminal app also needs the Local Network permission (otherwise the system message is \"No route to host\")."
-}
-
-ssh_push() {
-    ssh_check
-    rsync -rt -e "ssh $(ssh_opts)" "$root/dist/port/" "$DEVICE_USER@$DEVICE_HOST:$DEVICE_SD1/"
-    dev "sync"
+        die "cannot reach $DEVICE_USER@$DEVICE_HOST over SSH. Is the device on and on Wi-Fi, SSH enabled on it, the key installed? On macOS the terminal app also needs the Local Network permission (otherwise the system message is \"No route to host\")."
 }
 
 # --- SD target ----------------------------------------------------------------
@@ -77,18 +83,65 @@ ssh_push() {
 sd_check() {
     need SD_MOUNT
     [ -d "$SD_MOUNT" ] || die "no card mounted at $SD_MOUNT. Insert the card (or fix SD_MOUNT in tools/device.env)."
-    [ -d "$SD_MOUNT/ROMS" ] ||
-        die "$SD_MOUNT has no ROMS/ folder. Is this the muOS card's first partition, and has it booted once?"
-}
-
-sd_push() {
-    sd_check
-    rsync -rt "$root/dist/port/" "$SD_MOUNT/"
-    sync
 }
 
 sd_eject() {
     diskutil eject "$SD_MOUNT" >/dev/null && echo "card ejected"
+}
+
+# --- firmware -----------------------------------------------------------------
+
+# Sets FW_* (src/core/firmware.lua) and base, the root on the target as
+# rsync and ssh see it.
+locate() {
+    case "$TARGET" in
+        ssh)
+            ssh_check
+            probe=$(firmware probe)
+            facts=$(dev "$probe") || die "the firmware probe failed on $DEVICE_HOST"
+            vars=$(printf '%s\n' "$facts" | firmware detect "$DEVICE_ROOT") || die "no supported firmware on $DEVICE_HOST"
+            eval "$vars"
+            base="$FW_ROOT"
+            ;;
+        sd)
+            sd_check
+            found=$(for p in $(firmware card-paths); do
+                if [ -d "$SD_MOUNT/$p" ]; then echo "$p"; fi
+            done)
+            vars=$(printf '%s\n' "$found" | firmware card) || die "the card at $SD_MOUNT is not a games partition pocket-forge knows"
+            eval "$vars"
+            base="$SD_MOUNT${FW_ROOT:+/$FW_ROOT}"
+            ;;
+        *) die "unknown TARGET '$TARGET' (ssh or sd)" ;;
+    esac
+    echo "$FW_NAME${FW_VERSION:+ $FW_VERSION}${FW_DEVICE:+ on $FW_DEVICE}: $base"
+}
+
+# The deploy tree in dist/deploy/, laid out as below the firmware's root.
+stage() {
+    [ -f "$root/dist/game.love" ] || die "dist/game.love missing; run make package (make deploy does it)."
+    cp "$root/dist/game.love" "$root/dist/port/$PORT_ID/"
+    tree="$root/dist/deploy"
+    rm -rf "$tree"
+    mkdir -p "$tree/$FW_SCRIPTS" "$tree/ports"
+    cp "$root/dist/port/$PORT_TITLE.sh" "$root/dist/port/$PORT_TITLE Bench.sh" "$tree/$FW_SCRIPTS/"
+    cp -R "$root/dist/port/$PORT_ID" "$tree/ports/"
+    if [ "$FW_LAYOUT" = muos ]; then
+        cp -R "$root/dist/port/muos/." "$tree/"
+    fi
+}
+
+push() {
+    case "$TARGET" in
+        ssh)
+            rsync -rt -e "ssh $(ssh_opts)" "$root/dist/deploy/" "$DEVICE_USER@$DEVICE_HOST:$base/"
+            dev "sync"
+            ;;
+        sd)
+            rsync -rt "$root/dist/deploy/" "$base/"
+            sync
+            ;;
+    esac
 }
 
 # --- bench results ------------------------------------------------------------
@@ -116,40 +169,56 @@ bench_cases() {
 
 # --- commands -----------------------------------------------------------------
 
-stage() {
-    [ -f "$root/dist/game.love" ] || die "dist/game.love missing; run make package (make deploy does it)."
-    cp "$root/dist/game.love" "$root/dist/port/ports/$PORT_ID/"
-}
-
 deploy() {
     start=$(date +%s)
+    locate
     stage
+    push
     case "$TARGET" in
         ssh)
-            ssh_push
             echo "deployed build $(build_id) to $DEVICE_HOST in $(($(date +%s) - start)) s"
             echo "start it from the Ports menu: $PORT_TITLE"
             ;;
         sd)
-            sd_push
             echo "copied build $(build_id) to the card at $SD_MOUNT"
             sd_eject
             echo "put the card into the handheld and start it from the Ports menu: $PORT_TITLE"
             ;;
-        *) die "unknown TARGET '$TARGET' (ssh or sd)" ;;
+    esac
+}
+
+zip_install() {
+    zip="$root/dist/$PORT_ID.zip"
+    [ -f "$zip" ] || die "dist/$PORT_ID.zip missing; run make zip (make zip-install does it)."
+    locate
+    case "$TARGET" in
+        ssh)
+            dev "mkdir -p '$base/ports/autoinstall'"
+            rsync -t -e "ssh $(ssh_opts)" "$zip" "$DEVICE_USER@$DEVICE_HOST:$base/ports/autoinstall/"
+            dev "sync"
+            echo "dist/$PORT_ID.zip (build $(build_id)) is in $base/ports/autoinstall/"
+            echo "open PortMaster on the handheld: it installs the zip, then $PORT_TITLE is in the Ports menu"
+            ;;
+        sd)
+            mkdir -p "$base/ports/autoinstall"
+            cp "$zip" "$base/ports/autoinstall/"
+            sync
+            echo "dist/$PORT_ID.zip (build $(build_id)) is on the card in ports/autoinstall/"
+            sd_eject
+            echo "put the card into the handheld and open PortMaster: it installs the zip"
+            ;;
     esac
 }
 
 device_logs() {
+    locate
+    gamedir="$base/ports/$PORT_ID"
     case "$TARGET" in
         ssh)
-            ssh_check
-            dev "cat '$DEVICE_SD1/ports/$PORT_ID/log.txt' 2>/dev/null" ||
+            dev "cat '$gamedir/log.txt' 2>/dev/null" ||
                 die "no log.txt yet: start the game on the device once."
             ;;
         sd)
-            sd_check
-            gamedir="$SD_MOUNT/ports/$PORT_ID"
             cat "$gamedir/log.txt" 2>/dev/null || die "no log.txt on the card yet: start the game on the device once."
             failed=0
             for f in "$gamedir"/out/bench-*.json; do
@@ -158,17 +227,17 @@ device_logs() {
             done
             [ "$failed" = 0 ] || exit 1
             ;;
-        *) die "unknown TARGET '$TARGET' (ssh or sd)" ;;
     esac
 }
 
 device_bench() {
     cases=$(bench_cases | tr '\n' ' ' | sed 's/ $//')
+    locate
     stage
+    push
+    gamedir="$base/ports/$PORT_ID"
     case "$TARGET" in
         ssh)
-            ssh_push
-            gamedir="$DEVICE_SD1/ports/$PORT_ID"
             dev "printf 'CASES=\"%s\"\n' '$cases' > '$gamedir/bench.cfg'; rm -f '$gamedir'/out/bench-*.json"
             echo "build $(build_id) on the device. Start '$PORT_TITLE Bench' from the Ports menu now."
             echo "cases: $cases"
@@ -191,25 +260,23 @@ device_bench() {
             [ "$failed" = 0 ] || die "over budget (config.budget in src/config.lua)"
             ;;
         sd)
-            sd_push
-            gamedir="$SD_MOUNT/ports/$PORT_ID"
             printf 'CASES="%s"\n' "$cases" >"$gamedir/bench.cfg"
             rm -f "$gamedir"/out/bench-*.json
             echo "card prepared for: $cases (build $(build_id))"
             sd_eject
             echo "put the card into the handheld, start '$PORT_TITLE Bench' from the Ports menu and wait until it returns,"
-            echo "then put the card back into the Mac and run: make device-logs TARGET=sd"
+            echo "then put the card back into this computer and run: make device-logs TARGET=sd"
             ;;
-        *) die "unknown TARGET '$TARGET' (ssh or sd)" ;;
     esac
 }
 
 case "$cmd" in
     deploy) deploy ;;
+    zip-install) zip_install ;;
     device-logs) device_logs ;;
     device-bench) device_bench ;;
     *)
-        echo "usage: TARGET=ssh|sd [CASE=all|<case>] $0 deploy|device-logs|device-bench" >&2
+        echo "usage: TARGET=ssh|sd [CASE=all|<case>] $0 deploy|zip-install|device-logs|device-bench" >&2
         exit 2
         ;;
 esac

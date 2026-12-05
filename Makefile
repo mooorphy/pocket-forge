@@ -6,6 +6,7 @@ LUACHECK := $(ROCKS_TREE)/bin/luacheck
 BUSTED := $(ROCKS_TREE)/bin/busted
 LUA_PATHS := main.lua conf.lua src tests tools presets .claude/skills
 SHELL_SCRIPTS := $(wildcard .claude/hooks/*.sh tools/*.sh tools/port/*.sh)
+MUOS_CATALOGUE := dist/port/muos/MUOS/info/catalogue/External - Ports
 
 SCENE ?= all
 CASE ?= all
@@ -18,7 +19,7 @@ GAME ?=
 YES ?=
 
 .PHONY: run fmt fmt-check lint test game-check sim replays sounds shot bench check package shellcheck rocks \
-	port catalogue deploy device-logs device-bench remove-examples doctor
+	port catalogue zip deploy zip-install device-logs device-bench remove-examples doctor
 
 # OPTS="key=value ..." are passed to the game's new(seed, opts); GAME=<name> plays examples/<name>/.
 run:
@@ -67,25 +68,41 @@ package:
 	zip -9 -q -j dist/game.love dist/build.txt
 	@echo "dist/game.love (build $$(cat dist/build.txt))"
 
-# The PortMaster port from src/game/meta.lua: dist/port/ (card layout) and dist/port.env.
+# The PortMaster port from src/game/meta.lua: dist/port/ (PortMaster's layout plus muos/),
+# dist/port.env and dist/zip.list.
 port:
 	@rm -rf dist/port
 	$(LUAJIT) tools/port.lua dist/port
 
-# Ports menu box and preview (Game.catalogue) into the port tree.
+# The cover and preview (Game.catalogue): muOS's catalogue art, and cover.png and
+# screenshot.png in the game folder for PortMaster and EmulationStation.
 catalogue: port
-	"$(LOVE_BIN)" . --shot catalogue --out "dist/port/MUOS/info/catalogue/External - Ports"
+	"$(LOVE_BIN)" . --shot catalogue --out "$(MUOS_CATALOGUE)"
+	@. dist/port.env && \
+		cp "$(MUOS_CATALOGUE)/box/$$PORT_TITLE.png" "dist/port/$$PORT_ID/cover.png" && \
+		cp "$(MUOS_CATALOGUE)/preview/$$PORT_TITLE.png" "dist/port/$$PORT_ID/screenshot.png"
+
+# PortMaster's install zip, dist/<id>.zip: into PortMaster's autoinstall folder on
+# any firmware (make zip-install), or the file to share.
+zip: package catalogue
+	@. dist/port.env && cp dist/game.love "dist/port/$$PORT_ID/" && rm -f "dist/$$PORT_ID.zip" && \
+		(cd dist/port && zip -9 -q -r "../$$PORT_ID.zip" -@ -x '*.DS_Store' < ../zip.list) && \
+		echo "dist/$$PORT_ID.zip ($$(du -k "dist/$$PORT_ID.zip" | cut -f1) KB, build $$(cat dist/build.txt))"
 
 # TARGET=ssh (default, Wi-Fi) or TARGET=sd (card mounted on the Mac); settings in tools/device.env.
 deploy: package catalogue
-	@TARGET="$(TARGET)" sh tools/device.sh deploy
+	@TARGET="$(TARGET)" LUAJIT="$(LUAJIT)" sh tools/device.sh deploy
+
+# The zip into PortMaster's autoinstall folder; PortMaster installs it on its next start.
+zip-install: zip
+	@TARGET="$(TARGET)" LUAJIT="$(LUAJIT)" sh tools/device.sh zip-install
 
 device-logs: port
-	@TARGET="$(TARGET)" sh tools/device.sh device-logs
+	@TARGET="$(TARGET)" LUAJIT="$(LUAJIT)" sh tools/device.sh device-logs
 
 # Runs CASE (default all) on the device, one process per case; you start "<title> Bench" from the Ports menu.
 device-bench: package catalogue
-	@TARGET="$(TARGET)" CASE="$(CASE)" LOVE_BIN="$(LOVE_BIN)" sh tools/device.sh device-bench
+	@TARGET="$(TARGET)" CASE="$(CASE)" LOVE_BIN="$(LOVE_BIN)" LUAJIT="$(LUAJIT)" sh tools/device.sh device-bench
 
 shellcheck:
 	shellcheck $(SHELL_SCRIPTS)
@@ -96,7 +113,7 @@ rocks:
 
 # Checks this computer (and the handheld, when tools/device.env exists); /setup fixes what it finds.
 doctor:
-	@LOVE_BIN="$(LOVE_BIN)" sh tools/doctor.sh
+	@LOVE_BIN="$(LOVE_BIN)" LUAJIT="$(LUAJIT)" sh tools/doctor.sh
 
 # Deletes examples/ (they stay in git history); YES=1 skips the question.
 remove-examples:

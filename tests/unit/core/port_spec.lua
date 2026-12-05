@@ -39,8 +39,43 @@ describe("port", function()
         )
         assert.is_truthy(json:find('"title": "Say \\"hi\\""', 1, true))
         assert.is_truthy(json:find('"desc": "a\\\\b"', 1, true))
-        assert.is_truthy(json:find('"items": ["Say \\"hi\\".sh", "lumen"]', 1, true))
+        assert.is_truthy(json:find('"version": 4,', 1, true))
+        assert.is_truthy(json:find('"items": ["Say \\"hi\\".sh", "lumen/"]', 1, true))
         assert.is_truthy(json:find('"items_opt": ["Say \\"hi\\" Bench.sh"]', 1, true))
-        assert.is_truthy(json:find('"runtime": ["love_11.5"]', 1, true))
+        assert.is_truthy(json:find('"runtime": []', 1, true))
+    end)
+
+    -- PortMaster's check_port: at least one top-level script and one folder,
+    -- port.json and gameinfo.xml directly inside the folder, no scripts in it.
+    it("lays the zip out as PortMaster installs it", function()
+        local items = Port.zipItems(META)
+        local scripts, dirs = 0, {}
+        for _, item in ipairs(items) do
+            if item:match("%.sh$") then
+                assert.is_nil(item:find("/", 1, true), item)
+                scripts = scripts + 1
+            else
+                assert.is_truthy(item:match("^[^/]+/$"), item)
+                dirs[#dirs + 1] = item
+            end
+        end
+        assert.equals(1, scripts)
+        assert.same({ "lumen/" }, dirs)
+        assert.is_nil(table.concat(items, " "):find("Bench", 1, true))
+    end)
+
+    it("writes gameinfo.xml with the launcher, the cover and escaped text", function()
+        local meta = {
+            id = "lumen",
+            title = "Fox & <Lumen>",
+            desc = 'A "small" game.',
+            genres = { "platformer" },
+        }
+        local xml = Port.gameinfo(meta, "me")
+        assert.is_truthy(xml:find("<path>./Fox &amp; &lt;Lumen&gt;.sh</path>", 1, true))
+        assert.is_truthy(xml:find("<name>Fox &amp; &lt;Lumen&gt;</name>", 1, true))
+        assert.is_truthy(xml:find("<desc>A &quot;small&quot; game.</desc>", 1, true))
+        assert.is_truthy(xml:find("<image>./lumen/cover.png</image>", 1, true))
+        assert.is_truthy(xml:find("^<%?xml"))
     end)
 end)

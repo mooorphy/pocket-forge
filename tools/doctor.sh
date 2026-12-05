@@ -7,6 +7,7 @@
 set -u
 
 LOVE_BIN=${LOVE_BIN:-/Applications/love.app/Contents/MacOS/love}
+LUAJIT=${LUAJIT:-luajit}
 ENV_FILE=tools/device.env
 TESTED_MUOS=2606
 MIN_FREE_MB=200
@@ -125,7 +126,7 @@ check_device() {
     fi
     # shellcheck disable=SC1090
     . "./$ENV_FILE"
-    sd1=${DEVICE_SD1:-/mnt/mmc}
+    device_root=${DEVICE_ROOT:-${DEVICE_SD1:-}}
     if [ -z "${DEVICE_HOST:-}" ] || [ -z "${DEVICE_USER:-}" ]; then
         warn "DEVICE_HOST or DEVICE_USER is empty in $ENV_FILE" "fill them in (see tools/device.env.example)"
         return
@@ -137,24 +138,37 @@ check_device() {
                     "allow your terminal app in System Settings > Privacy & Security > Local Network" ;;
             *)
                 warn "SSH to the handheld does not answer" \
-                    "turn it on, check Wi-Fi and SSH in muOS and the address in $ENV_FILE (/setup helps)" ;;
+                    "turn it on, check Wi-Fi, that SSH is enabled on it and the address in $ENV_FILE (/setup helps)" ;;
         esac
         return
     fi
     ok "SSH to the handheld"
-    version=$(dev cat /opt/muos/config/system/version 2>/dev/null)
-    case "$version" in
-        "$TESTED_MUOS"*) ok "muOS $version" ;;
-        "") warn "no muOS version found" "pocket-forge runs on muOS $TESTED_MUOS with PortMaster" ;;
-        *) ok "muOS $version (tested with $TESTED_MUOS)" ;;
+    if ! command -v "$LUAJIT" >/dev/null 2>&1; then
+        note "firmware not checked: needs luajit (see above)"
+        return
+    fi
+    facts=$(dev "$("$LUAJIT" tools/firmware.lua probe)" 2>/dev/null)
+    if ! vars=$(printf '%s\n' "$facts" | "$LUAJIT" tools/firmware.lua detect "$device_root" 2>&1); then
+        warn "firmware: $vars" "pocket-forge runs on muOS, Knulli, ROCKNIX and ArkOS with PortMaster"
+        return
+    fi
+    eval "$vars"
+    label="$FW_NAME${FW_VERSION:+ $FW_VERSION}${FW_DEVICE:+ on $FW_DEVICE}"
+    case "$FW_NAME $FW_VERSION" in
+        "muOS $TESTED_MUOS"*) ok "$label" ;;
+        muOS*) ok "$label (tested with muOS $TESTED_MUOS)" ;;
+        *) ok "$label (built for, not yet tested)" ;;
     esac
-    if dev "[ -e '$sd1/MUOS/PortMaster/runtimes/love_11.5' ]"; then
+    ok "ports folder $FW_ROOT/ports"
+    if [ -z "$FW_CONTROL" ]; then
+        warn "PortMaster not found" "install PortMaster on the handheld (portmaster.games has the steps per firmware)"
+    elif [ "$FW_RUNTIME" = yes ]; then
         ok "PortMaster runtime love_11.5"
     else
         warn "PortMaster has no love_11.5 runtime" \
             "on the handheld: PortMaster > Options > Runtime Manager > install love_11.5"
     fi
-    free=$(dev "df -k '$sd1' | tail -n 1" 2>/dev/null | awk '{ print int($4 / 1024) }')
+    free=$(dev "df -k '$FW_ROOT' | tail -n 1" 2>/dev/null | awk '{ print int($4 / 1024) }')
     if [ -n "$free" ] && [ "$free" -ge "$MIN_FREE_MB" ]; then
         ok "$free MB free on the card"
     else

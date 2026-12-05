@@ -1,7 +1,7 @@
 # pocket-forge
 
-A template for small 2D games (LÖVE 11.5 / Lua) that run on an Anbernic
-RG35XX SP handheld. Claude writes all code; the player judges by playing.
+A template for small 2D games (LÖVE 11.5 / Lua) that run on Linux Anbernic
+handhelds through PortMaster (tested on the RG35XX SP with muOS). Claude writes all code; the player judges by playing.
 The game's spec, milestones and progress file are named in the game
 section at the end. The template's own build history (plan, milestones
 M1 to M7, progress) is in `docs/forge/`.
@@ -10,12 +10,18 @@ M1 to M7, progress) is in `docs/forge/`.
 
 - LÖVE 11.5, Lua 5.1/LuaJIT only: no `//`, `<const>`, bitwise operators or
   `utf8`. Use the `bit` library for integer math.
-- Internal resolution 213x160, integer 3x scale on the 640x480 screen.
+- Internal resolution 213x160, scaled by whole numbers with black borders
+  (3x on 640x480, 720x480, 720x720, 960x544; 2x on 480x320).
 - Fixed 60 Hz timestep everywhere. No randomness without an explicit seed
   (`src/core/rng.lua`); visual-only effects may use a separate RNG.
-- Target: RG35XX SP (Allwinner H700, 4x A53, Mali-G31, 1 GB RAM) on muOS as
-  a PortMaster port. Treat the CPU as ~10x slower than the dev Mac. No
-  per-device code paths.
+- Target: the README's device table, every Linux Anbernic handheld with
+  PortMaster on muOS, Knulli, ROCKNIX or ArkOS, as a PortMaster port.
+  Reference and only tested device: RG35XX SP (Allwinner H700, 4x A53,
+  Mali-G31, 1 GB RAM) on muOS; the others are "built for, untested".
+  Treat the SP's CPU as ~25x slower than the dev Mac per frame; the CPU
+  budget is half the frame budget for the slower RK3326. No per-device
+  code paths: the engine scales, `src/core/firmware.lua` finds the
+  firmware's folders.
 - Buttons: D-pad, A, B, X, Y, Start, Select. Input arrives as gamepad
   events and as gptokeyb keys; `src/engine/input.lua` merges both.
 - One texture atlas, quads, batched primitives, no heavy shaders, no
@@ -45,9 +51,11 @@ to this contract.
 | `make sounds` | The game's sounds and music loops (`loop_*`) as WAV to `out/sounds/` |
 | `make check` | fmt-check, lint, shellcheck, test, game-check, sim, replays (run by the Stop hook) |
 | `make package` | `dist/game.love` with `build.txt` |
-| `make port` | PortMaster port from `src/game/meta.lua` to `dist/port/` (card layout) |
-| `make catalogue` | Ports menu cover and preview (`Game.catalogue`) into `dist/port/` |
-| `make deploy [TARGET=ssh\|sd]` | package, port, copy to the handheld over SSH or to the mounted card (`tools/device.env`) |
+| `make port` | PortMaster port from `src/game/meta.lua` to `dist/port/` (PortMaster's layout, muOS extras in `muos/`) |
+| `make catalogue` | Cover and preview (`Game.catalogue`): muOS catalogue art, `cover.png` and `screenshot.png` |
+| `make zip` | PortMaster install zip `dist/<id>.zip` (any firmware's `autoinstall`, the file to share) |
+| `make deploy [TARGET=ssh\|sd]` | package, port, copy to the handheld over SSH or to the mounted card (`tools/device.env`); finds the firmware |
+| `make zip-install [TARGET=…]` | the zip into `<root>/ports/autoinstall/`; PortMaster installs it on its next start |
 | `make device-logs [TARGET=…]` | the game's `log.txt` from the handheld (with `sd` also bench results) |
 | `make device-bench [CASE=…] [TARGET=…]` | bench cases on the handheld, one process each; start "<title> Bench" from the Ports menu; results in `out/device-bench-<case>.json` |
 | `make rocks` | Rebuild the local luacheck/busted tree `.rocks/` |
@@ -104,10 +112,11 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
   contract. `README.md` (for the friend), `CHANGELOG.md` (changes and
   device lessons; add lessons there).
 - `docs/forge/`: the template's own plan, milestone specs and progress.
-- `tools/`: LuaJIT CLI tools (sound export, game check, port), `device.sh`
-  (deploy, logs; settings in the gitignored `tools/device.env`, template
-  `device.env.example`), `port/launcher.sh` (PortMaster launcher
-  template). `src/engine/device.lua` logs startup facts on the handheld
+- `tools/`: LuaJIT CLI tools (sound export, game check, port, firmware
+  probe), `device.sh` (deploy, zip install, logs, bench on the detected
+  firmware: `src/core/firmware.lua`; settings in the gitignored
+  `tools/device.env`, template `device.env.example`), `port/launcher.sh`
+  (PortMaster launcher template). `src/engine/device.lua` logs startup facts on the handheld
   (`POCKET_FORGE_DEVICE=1` from the launcher). `assets/fonts/`: Silkscreen
   with its license.
 

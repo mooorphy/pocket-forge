@@ -5,6 +5,6 @@
 return {
     id = "new-game",
     title = "New Game",
-    desc = "A small game for the RG35XX SP, made with pocket-forge.",
+    desc = "A small game for Anbernic handhelds, made with pocket-forge.",
     genres = { "other" },
 }

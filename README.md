@@ -108,18 +108,30 @@ Every Linux Anbernic handheld that runs PortMaster ports is the target.
 The game always draws at 213x160 and scales by whole numbers, so pixels
 stay crisp on every screen.
 
-| Handheld | Chip | Firmware | Status |
-|---|---|---|---|
-| RG35XX SP | H700 | muOS 2606 | Tested |
-| RG35XX Plus, H, 2024; RG40XX H, V; RG28XX; RG34XX; RG CubeXX | H700 | muOS, Knulli, ROCKNIX | Coming next (M5) |
-| RG353 series, RG503, RG ARC | RK3566 | ROCKNIX, ArkOS | Coming next (M5) |
-| RG351 series | RK3326 | ArkOS, ROCKNIX | Coming next (M5) |
-| Android models (RG405M, RG556, RG406V/H, RG Cube, ...) | | Android | Not supported: PortMaster ports do not run on Android |
+| Handheld | Chip | Screen | Firmware | Status |
+|---|---|---|---|---|
+| RG35XX SP | H700 | 640x480 | muOS 2606 | Tested |
+| RG35XX SP | H700 | 640x480 | Knulli, ROCKNIX | Built for, untested |
+| RG35XX Plus, H, 2024; RG40XX H, V; RG28XX | H700 | 640x480 | muOS, Knulli, ROCKNIX | Built for, untested |
+| RG34XX | H700 | 720x480 | muOS, Knulli, ROCKNIX | Built for, untested |
+| RG CubeXX | H700 | 720x720 | muOS, Knulli, ROCKNIX | Built for, untested |
+| RG353 series, RG ARC | RK3566 | 640x480 | ROCKNIX, ArkOS | Built for, untested |
+| RG503 | RK3566 | 960x544 | ROCKNIX, ArkOS | Built for, untested |
+| RG351P, M | RK3326 | 480x320 | ArkOS, ROCKNIX | Built for, untested |
+| RG351V, MP | RK3326 | 640x480 | ArkOS, ROCKNIX | Built for, untested |
+| Android models (RG405M, RG556, RG406V/H, RG Cube, ...) | | | Android | Not supported: PortMaster ports do not run on Android |
 
-The firmware listed for the untested rows is what M5 targets; each row
-turns "Tested" once the game has run on that handheld. On the computer
-side, macOS is supported, Linux works best-effort and Windows is not
-supported.
+"Built for" means the game scales to that screen (`make shot SCREEN=all`
+shows each one), deploy, `make doctor` and the install zip find that
+firmware's folders, and the budget covers that chip, but nobody has run it
+there yet. If you do, tell us how it went: the row then says "Tested".
+3x on 640x480, 720x480, 720x720 and 960x544 (with black borders where the
+screen is larger), 2x on 480x320. On the computer side, macOS is
+supported, Linux works best-effort and Windows is not supported.
+
+To give your game to a friend, `make zip` builds `dist/<id>.zip`. They
+copy it into `ports/autoinstall/` on their card's games partition and
+open PortMaster once; it installs the game with its cover.
 
 ## Commands
 
@@ -133,6 +145,7 @@ You rarely need them directly; the skills run them for you.
 | `make shot` | Screenshots of the game's scenes to `out/shots/` |
 | `make bench` | Frame times against the handheld's budget |
 | `make deploy` | Copy the game to the handheld (`TARGET=sd` for the SD card) |
+| `make zip` | The install zip to share; `make zip-install` puts it into PortMaster's autoinstall on the handheld |
 | `make device-logs` | The game's log from the handheld |
 | `make remove-examples` | Delete `examples/` once you no longer need Lumen |
 
@@ -176,7 +189,15 @@ macOS quarantines downloads; `/setup` clears it
 (`xattr -dr com.apple.quarantine /Applications/love.app`).
 
 **The cover on the Ports list is old or missing.**
-muOS keeps covers in memory; reboot the handheld.
+muOS keeps covers in memory; reboot the handheld. On Knulli, ROCKNIX and
+ArkOS the cover comes with PortMaster's install: `make zip-install`, then
+open PortMaster once.
+
+**The game is not in the Ports list (Knulli).**
+Start > Game settings > Update gamelists.
+
+**SSH stopped working after a reboot (ArkOS).**
+ArkOS turns SSH off at every reboot: Options > Enable Remote Services.
 
 **`brew` is not found after installing Homebrew.**
 Run the "Next steps" lines Homebrew printed, then open a new terminal.
@@ -186,9 +207,12 @@ Run `make doctor`, or ask Claude.
 
 ## Under the hood
 
-LÖVE 11.5 and Lua 5.1 / LuaJIT, 213x160 pixels scaled 3x on a 640x480
-screen, a fixed 60 steps per second, every run reproducible from a seed.
-The budget on the handheld is 12 ms per frame and 40 draw calls.
+LÖVE 11.5 and Lua 5.1 / LuaJIT, 213x160 pixels scaled by whole numbers
+(3x on a 640x480 screen), a fixed 60 steps per second, every run
+reproducible from a seed. The budget, measured on the RG35XX SP, is 12 ms
+per frame, 40 draw calls and 6 ms of CPU time: half the frame, because the
+slowest supported chip (RK3326) is estimated at about twice as slow on the
+CPU, with the same class of GPU.
 `src/core/` and `src/engine/` know no genre; the game talks to them
 through a small contract (`docs/contract.md`), and
 `docs/adding-a-genre.md` explains how any 2D genre is built on it.
