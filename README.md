@@ -29,6 +29,13 @@
   <a href="#faq">FAQ</a>
 </p>
 
+> **Early version.** Tested on macOS with Claude Code and an RG35XX SP
+> running muOS; everything else is built for but untested (see the tables
+> below). Each part was tested as it was built, but no game other than a
+> platformer has gone from `/new-game` to the handheld yet. If something
+> breaks, or works on a setup marked untested,
+> [open an issue](https://github.com/mooorphy/pocket-forge/issues).
+
 ---
 
 ## About
@@ -137,7 +144,9 @@ stay crisp on every screen.
 "Built for" means the game scales to that screen (`make shot SCREEN=all`
 shows each one), deploy, `make doctor` and the install zip find that
 firmware's folders, and the budget covers that chip, but nobody has run it
-there yet. If you do, tell us how it went: the row then says "Tested".
+there yet. If you do,
+[open an issue](https://github.com/mooorphy/pocket-forge/issues) with how
+it went: the row then says "Tested".
 3x on 640x480, 720x480, 720x720 and 960x544 (with black borders where the
 screen is larger), 2x on 480x320. The computers and agents are listed
 under Quick start.

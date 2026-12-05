@@ -5,6 +5,14 @@ handheld taught along the way. Games made from the template are
 independent copies; when a lesson here matters for yours, ask Claude to
 port it by hand.
 
+## M7: first public version (2026-12-05)
+
+- Published as a GitHub template under the MIT license (`LICENSE`).
+- The README says what is tested and how to report: GitHub issues.
+- Not run before publishing: a non-platformer game from `/new-game` to
+  the handheld, and `/setup` on a fresh Mac since M4. Reports from use
+  stand in for it.
+
 ## M6: platforms and agents (2026-12-05)
 
 - `AGENTS.md` holds the project rules for every coding agent; Claude Code

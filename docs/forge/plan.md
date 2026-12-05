@@ -43,7 +43,7 @@ as the worked example.
 | 19 | Game docs | The grill writes `docs/game.md` (spec) and `docs/milestones/m<n>.md`; `docs/progress.md` tracks state. `CLAUDE.md` has a fixed engine/hardware part (Lua 5.1, 60 Hz fixed timestep, budgets, input action layer, no `love` in core) and a game part that `/new-game` fills. Hooks stay: format + lint on edit, `make check` on stop, edits outside the repo blocked. |
 | 20 | Names | Repo `pocket-forge`, demo game `Lumen`. |
 | 21 | Build plan | `~/workspace/pocket-forge`, fresh `git init`, 7 milestones (below; 5 until 2026-11-24), each spec'd in `docs/milestones/` and implemented plan-first with an OK. |
-| 22 | Acceptance | Before going public: `/new-game` end to end with two non-platformer prompts (the lighthouse example from the README, from scratch in a fresh template copy, and one top-down idea), both playable on the SP via the Ports menu; `/setup` from zero in a fresh macOS user account; grep/secret scan for predecessor and personal data (word list in `docs/local/predecessor.md`). |
+| 22 | Acceptance | Before going public: `/new-game` end to end with two non-platformer prompts (the lighthouse example from the README, from scratch in a fresh template copy, and one top-down idea), both playable on the SP via the Ports menu; `/setup` from zero in a fresh macOS user account; grep/secret scan for predecessor and personal data (word list in `docs/local/predecessor.md`). (Changed 2026-12-05, the developer's decision: only the scan before going public; the `/new-game` and `/setup` runs are dropped, reports from use instead, see `milestones/m7.md`.) |
 | 23 | Engine updates | None for now (YAGNI). Template copies are independent; a CHANGELOG records device lessons. An `/update-engine` skill only if actually needed later. |
 | 24 | Skills | Six skills in `.claude/skills/`, no prefix, listed in the README as the friend's journey: `/setup`, `/new-game` (grill, spec, milestones, autonomy choice), `/milestone <n>`, `/playtest`, `/perf`, `/deploy`. The predecessor's bootstrap command is dropped. Bench output names come from the contract (the predecessor's perf command read a stale path built from level and character). |
 
@@ -89,7 +89,8 @@ a friend's game gets that folder).
    container, WSL2 and Codex built for, untested.
 7. **M7 Dogfood + publish** (was M5, then M6). Acceptance from decision 22,
    LICENSE and git author, then publish (push only after the developer's
-   explicit yes).
+   explicit yes). On 2026-12-05 the acceptance run was dropped (`m7.md`):
+   LICENSE, README status, publish; reports from use instead.
 
 ## Publishing safety (every milestone)
 
