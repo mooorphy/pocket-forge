@@ -6,13 +6,13 @@ description: Turns what the person noticed while playing (on the Mac or the hand
 # /playtest
 
 The person judges by playing; they say what felt off in their own words.
-Claude finds where it lives and changes it. Talk plainly, in their
+The agent finds where it lives and changes it. Talk plainly, in their
 language.
 
 ## 1. Play
 
 If they have not played yet, give them the line: `make run` (or with the
-`OPTS` that reach the part in question, from the `CLAUDE.md` game
+`OPTS` that reach the part in question, from the `AGENTS.md` game
 section), or `/deploy` for the handheld. Tell them about two keys on the
 Mac's keyboard (the handheld has neither):
 
@@ -25,10 +25,11 @@ Wait until they come back with what they noticed.
 
 ## 2. Understand
 
-For each point, Claude needs where (level, screen, moment), what
+For each point, the agent needs where (level, screen, moment), what
 happened, what they expected, and how often. Ask only what is missing:
 one question in plain text, several in one `AskUserQuestion` round (at
-most 4, a likely answer first). A recording: `make shot
+most 4, a likely answer first; without that tool, a numbered list with
+lettered options). A recording: `make shot
 SCENE=replay:<file>:<frame>` shows any frame of it; Read the PNG.
 On the handheld: `make device-logs` and look for errors first.
 

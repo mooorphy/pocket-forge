@@ -68,9 +68,9 @@ Render and Read the preset sheets first (SKILL.md step 3).
 
 1. Title: three title ideas that fit (short, ASCII-friendly, no existing
    game's name), plus their own via "Other".
-2. How to build: with check-ins (Recommended: after each milestone Claude
+2. How to build: with check-ins (Recommended: after each milestone the agent
    shows screenshots, they try `make run`, then say "next") / fully
-   autonomous to the end (risky: no chance to steer until the end; Claude
+   autonomous to the end (risky: no chance to steer until the end; the agent
    stops only on repeated failures or a decision the spec does not cover).
 3. The milestone plan: the cut below as the recommended option, one
    alternative (fewer, larger milestones).

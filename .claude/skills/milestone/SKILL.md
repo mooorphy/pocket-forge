@@ -1,14 +1,15 @@
 ---
 name: milestone
-description: Builds one milestone of the game from docs/milestones/m<n>.md (default the next one not done), under the definition of done in CLAUDE.md, then either stops for a check-in (screenshots, a make run line, one question) or, in autonomous mode, commits and goes on. Use as /milestone <n> or when asked to build the next milestone.
+description: Builds one milestone of the game from docs/milestones/m<n>.md (default the next one not done), under the definition of done in AGENTS.md, then either stops for a check-in (screenshots, a make run line, one question) or, in autonomous mode, commits and goes on. Use as /milestone <n> or when asked to build the next milestone.
 ---
 
 # /milestone
 
 Milestone: $ARGUMENTS (empty: the first one `docs/progress.md` does not
-list as done).
+list as done). In an agent that does not fill in `$ARGUMENTS`, the
+milestone is the number the person named with the skill.
 
-The person judges by playing, Claude writes all code. Talk plainly, in
+The person judges by playing, the agent writes all code. Talk plainly, in
 the language they write in; code and docs stay English.
 
 ## 1. Preconditions
@@ -22,7 +23,7 @@ the language they write in; code and docs stay English.
 
 ## 2. Read
 
-`CLAUDE.md` (engine rules and the game section), `docs/game.md`,
+`AGENTS.md` (engine rules and the game section), `docs/game.md`,
 `docs/milestones/m<n>.md`, the top of `docs/progress.md`,
 `docs/contract.md`. New gameplay a genre needs: `docs/adding-a-genre.md`,
 and `examples/lumen/` for working patterns (bots, checks, light, menus,
@@ -33,13 +34,14 @@ saves, music). Copy from the example freely; never require it.
 Write a short "## Plan" into the milestone file (3 to 8 steps, each
 ending green) and set its status to "in progress". Ask only when the
 spec leaves a decision open that changes what the person will see or
-feel; then one question (or one `AskUserQuestion` round for several),
+feel; then one question (or one `AskUserQuestion` round for several;
+without that tool, a numbered list of questions with lettered options),
 recommended answer first. In autonomous mode decide with the spec's
 spirit and note the decision in the milestone file instead.
 
 ## 4. Build
 
-Step by step, each under the definition of done in `CLAUDE.md`:
+Step by step, each under the definition of done in `AGENTS.md`:
 
 - Pure rules in `src/game/` (no `love`; only `view.lua`, `view/`,
   `screens.lua`, `cover.lua` draw), tunables in `src/game/config.lua`,
@@ -68,7 +70,7 @@ Step by step, each under the definition of done in `CLAUDE.md`:
    `/perf`.
 3. Update the milestone file (status done, a "Built" list with every
    deviation from the plan and why), a new top row in `docs/progress.md`,
-   and the `CLAUDE.md` game section (state line, modules, dev opts, sims).
+   and the `AGENTS.md` game section (state line, modules, dev opts, sims).
 
 ## 5b. The handheld milestone without a handheld
 
@@ -84,10 +86,10 @@ section says "not set up yet", or the person says they have none yet:
 2. In the milestone file, list the device items (deploy, the run on the
    handheld, `make device-bench`) under "Waiting for the handheld" and
    leave the status "waiting for the handheld", not done. Same in
-   `docs/progress.md` and the `CLAUDE.md` state line.
+   `docs/progress.md` and the `AGENTS.md` state line.
 3. Tell them the game is complete on the Mac, and that when the handheld
    arrives `/setup` (its handheld part) and then `/deploy` finish this
-   milestone; Claude then runs the waiting items and closes it.
+   milestone; the agent then runs the waiting items and closes it.
 
 In autonomous mode do steps 1 and 2 without asking, then end with step
 3's message.
@@ -106,7 +108,7 @@ Their feedback: work it in the way `/playtest` does (map each point to a
 change, show the plan, apply, test). When they are happy: set the
 milestone's status to done (check-in passed) in its file, its row in
 `docs/progress.md` (with their verdict in their words and what changed
-from the feedback) and the `CLAUDE.md` state line, then offer the
+from the feedback) and the `AGENTS.md` state line, then offer the
 commit ("Save this state as a commit? It is your undo point."), message
 `<Title>: milestone <n>, <name>`, paths staged by name, never pushed.
 Then: "next: `/milestone <n+1>`" or, after the last one, `/deploy` and a

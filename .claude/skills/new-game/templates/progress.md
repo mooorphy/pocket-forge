@@ -1,6 +1,6 @@
 # Progress
 
-Maintained by Claude Code. Newest entries on top.
+Maintained by the coding agent. Newest entries on top.
 
 | Date | Milestone | Status | Notes |
 |---|---|---|---|

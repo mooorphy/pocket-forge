@@ -5,6 +5,25 @@ handheld taught along the way. Games made from the template are
 independent copies; when a lesson here matters for yours, ask Claude to
 port it by hand.
 
+## M6: platforms and agents (2026-12-05)
+
+- `AGENTS.md` holds the project rules for every coding agent; Claude Code
+  reads it through `CLAUDE.md` (`@AGENTS.md` plus its own notes).
+  Upgrading a game made before M6: move its game section from `CLAUDE.md`
+  into `AGENTS.md` (ask the agent).
+- Codex: reads `AGENTS.md`, finds the skills through `.agents/skills` (a
+  link to `.claude/skills`); skills have plain fallbacks where they used
+  Claude Code features. Built for, untested.
+- Linux (x86_64): `/setup`, `make doctor`, the Makefile and deploy know
+  it; LÖVE 11.5 from its AppImage, extracted. `sh tools/linux-check.sh`
+  runs the whole check in an Ubuntu container (needs Docker): tested
+  headless. Windows through WSL2: built for, untested.
+- Lesson: on Linux, luarocks picks the system's Lua 5.1 as the
+  interpreter, so luacheck and busted run without LuaJIT's `bit`;
+  `make rocks` writes `.rocks/config.lua` naming `luajit`.
+- Lesson: LÖVE's AppImage does not start under emulated x86_64 (Docker on
+  Apple silicon) until bytes 8 to 10 of its header are zeroed.
+
 ## M5: devices (2026-12-05)
 
 - Built for every Linux Anbernic handheld with PortMaster on muOS,

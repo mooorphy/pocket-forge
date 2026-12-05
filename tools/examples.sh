@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes room for a new game, or deletes the reference games. Run from the
 # repo root.
-#   move     the game in src/game, its tests and its CLAUDE.md section go
+#   move     the game in src/game, its tests and its AGENTS.md section go
 #            to examples/<id>/ (git mv, so history follows them); the
 #            skeleton from .claude/skills/new-game/skeleton/ takes their
 #            place, so `make check` stays green. Run by /new-game.
@@ -28,9 +28,9 @@ has_tracked() {
     [ -n "$(git ls-files -- "$1")" ]
 }
 
-# The CLAUDE.md lines between the game markers (without them).
+# The AGENTS.md lines between the game markers (without them).
 game_section() {
-    awk -v s="$START" -v e="$END" '$0 == e { on = 0 } on { print } $0 == s { on = 1 }' CLAUDE.md
+    awk -v s="$START" -v e="$END" '$0 == e { on = 0 } on { print } $0 == s { on = 1 }' AGENTS.md
 }
 
 placeholder_section() {
@@ -47,8 +47,9 @@ move() {
     [ -z "$(git status --porcelain)" ] || die "the working tree has changes: commit or stash them first"
     [ -f src/game/meta.lua ] || die "no game in src/game"
     [ -d "$SKELETON/src/game" ] || die "no skeleton in $SKELETON"
-    [ "$(grep -cxF "$START" CLAUDE.md)" = 1 ] && [ "$(grep -cxF "$END" CLAUDE.md)" = 1 ] ||
-        die "CLAUDE.md needs exactly one '$START' and one '$END' line"
+    if [ "$(grep -cxF "$START" AGENTS.md)" != 1 ] || [ "$(grep -cxF "$END" AGENTS.md)" != 1 ]; then
+        die "AGENTS.md needs exactly one '$START' and one '$END' line"
+    fi
 
     id=$(meta id)
     title=$(meta title)
@@ -79,7 +80,7 @@ packaged, linted or checked; read it for ideas.
 
 EOF
         game_section
-    } >"$dest/CLAUDE.md"
+    } >"$dest/AGENTS.md"
 
     tmp=$(mktemp)
     placeholder_section >"$tmp.section"
@@ -87,12 +88,12 @@ EOF
         $0 == s { print; while ((getline line < f) > 0) print line; skip = 1; next }
         $0 == e { skip = 0 }
         !skip { print }
-    ' CLAUDE.md >"$tmp"
-    mv "$tmp" CLAUDE.md
+    ' AGENTS.md >"$tmp"
+    mv "$tmp" AGENTS.md
     rm -f "$tmp.section"
 
     cp -R "$SKELETON/." .
-    git add CLAUDE.md "$dest/CLAUDE.md" src/game tests
+    git add AGENTS.md "$dest/AGENTS.md" src/game tests
 
     printf 'examples: %s moved to %s/ (play it: make run GAME=%s); the skeleton is in src/game/\n' \
         "$title" "$dest" "$id"

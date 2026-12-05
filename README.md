@@ -67,14 +67,27 @@ two-phase boss.
 
 ## Quick start
 
-**You need** a Mac, [Claude Code](https://claude.com/claude-code) and,
-to play on the go, a supported handheld with
+**You need** a computer (see below), a coding agent
+([Claude Code](https://claude.com/claude-code) is the tested one) and, to
+play on the go, a supported handheld with
 [PortMaster](https://portmaster.games). You can start without the
-handheld and play on the Mac.
+handheld and play on the computer.
 
-1. Click **Use this template** on GitHub, clone your copy and open Claude
-   Code in the folder.
-2. Set up the Mac (and the handheld, when it is at hand):
+| Computer | Status |
+|---|---|
+| macOS | Tested |
+| Linux (x86_64) | Tested headless: build, tests and checks in an Ubuntu container (`sh tools/linux-check.sh`); window, sound and deploy untested |
+| Windows through WSL2 | Built for, untested |
+| Windows without WSL2 | Not supported |
+
+| Coding agent | Status |
+|---|---|
+| Claude Code | Tested. Skills start with `/<name>` |
+| Codex | Built for, untested: reads `AGENTS.md` and the skills through `.agents/skills`; skills start with `$<name>` |
+
+1. Click **Use this template** on GitHub, clone your copy and open your
+   agent in the folder.
+2. Set up the computer (and the handheld, when it is at hand):
    ```
    /setup
    ```
@@ -95,7 +108,7 @@ handheld and play on the Mac.
 
 | Skill | What it does |
 |---|---|
-| `/setup` | Installs what the Mac needs (Homebrew tools, LÖVE 11.5, test tools), then Wi-Fi, SSH and a first deploy to the handheld. Re-runnable: it only fixes what `make doctor` reports. |
+| `/setup` | Installs what the computer needs (tools, LÖVE 11.5, test tools), then Wi-Fi, SSH and a first install on the handheld. Re-runnable: it only fixes what `make doctor` reports. |
 | `/new-game "<pitch>"` | Feasibility check, a short grill, the game's spec and 3 to 5 milestones; moves Lumen to `examples/lumen/` and sets the repo up for your game. |
 | `/milestone <n>` | Builds one milestone, tests it, shows screenshots and a line to try it; or, in autonomous mode, goes on to the next. Without a handheld, the last milestone waits for one. |
 | `/playtest` | Turns what felt off while playing, in your own words, into concrete changes. |
@@ -126,8 +139,8 @@ shows each one), deploy, `make doctor` and the install zip find that
 firmware's folders, and the budget covers that chip, but nobody has run it
 there yet. If you do, tell us how it went: the row then says "Tested".
 3x on 640x480, 720x480, 720x720 and 960x544 (with black borders where the
-screen is larger), 2x on 480x320. On the computer side, macOS is
-supported, Linux works best-effort and Windows is not supported.
+screen is larger), 2x on 480x320. The computers and agents are listed
+under Quick start.
 
 To give your game to a friend, `make zip` builds `dist/<id>.zip`. They
 copy it into `ports/autoinstall/` on their card's games partition and
@@ -139,8 +152,8 @@ You rarely need them directly; the skills run them for you.
 
 | Command | What it does |
 |---|---|
-| `make run` | Play the game on the Mac (`GAME=lumen` plays the demo after `/new-game`) |
-| `make doctor` | Check the Mac and the handheld, with a fix for each problem |
+| `make run` | Play the game on the computer (`GAME=lumen` plays the demo after `/new-game`) |
+| `make doctor` | Check the computer and the handheld, with a fix for each problem |
 | `make check` | All tests and checks (Claude runs it after every change) |
 | `make shot` | Screenshots of the game's scenes to `out/shots/` |
 | `make bench` | Frame times against the handheld's budget |
@@ -160,6 +173,8 @@ examples/       Lumen, after /new-game moved it
 tests/          unit tests, sim scenarios, replays
 tools/          port, deploy, doctor, sound export
 .claude/        the skills, hooks and settings Claude Code uses
+.agents/skills  a link to .claude/skills for Codex
+AGENTS.md       the rules the agent follows (CLAUDE.md imports it)
 docs/           contract, adding a genre, your game's spec and milestones
 ```
 
@@ -216,7 +231,8 @@ CPU, with the same class of GPU.
 `src/core/` and `src/engine/` know no genre; the game talks to them
 through a small contract (`docs/contract.md`), and
 `docs/adding-a-genre.md` explains how any 2D genre is built on it.
-`CLAUDE.md` holds the rules Claude follows, `CHANGELOG.md` the changes
+`AGENTS.md` holds the rules the coding agent follows (Claude Code reads
+it through `CLAUDE.md`), `CHANGELOG.md` the changes
 and lessons from the handheld, `docs/forge/` how pocket-forge itself was
 built.
 

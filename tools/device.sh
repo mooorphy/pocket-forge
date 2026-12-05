@@ -85,8 +85,25 @@ sd_check() {
     [ -d "$SD_MOUNT" ] || die "no card mounted at $SD_MOUNT. Insert the card (or fix SD_MOUNT in tools/device.env)."
 }
 
+# macOS: diskutil. Linux: udisksctl (no sudo), else umount. WSL2: the card
+# is a Windows drive (SD_MOUNT=/mnt/<letter>), ejected in Windows.
 sd_eject() {
-    diskutil eject "$SD_MOUNT" >/dev/null && echo "card ejected"
+    if command -v diskutil >/dev/null 2>&1; then
+        diskutil eject "$SD_MOUNT" >/dev/null && echo "card ejected" && return
+    elif grep -qi microsoft /proc/version 2>/dev/null; then
+        echo "eject the card in Windows (Explorer: right-click the drive > Eject)"
+        return
+    elif command -v udisksctl >/dev/null 2>&1; then
+        src=$(findmnt -n -o SOURCE --target "$SD_MOUNT" 2>/dev/null || true)
+        if [ -n "$src" ] && udisksctl unmount -b "$src" >/dev/null 2>&1; then
+            echo "card unmounted"
+            return
+        fi
+    elif umount "$SD_MOUNT" 2>/dev/null; then
+        echo "card unmounted"
+        return
+    fi
+    echo "could not eject the card at $SD_MOUNT: eject it in the file manager before taking it out"
 }
 
 # --- firmware -----------------------------------------------------------------

@@ -114,4 +114,4 @@ game built on states and timing.
 - [ ] The snapshot holds everything sims, bots and checks read.
 - [ ] Scenes for every state worth a look; bench cases for the heaviest.
 - [ ] Tunables in `src/game/config.lua`, text in `src/game/strings.lua`.
-- [ ] The `CLAUDE.md` game section names the modules and what they own.
+- [ ] The `AGENTS.md` game section names the modules and what they own.

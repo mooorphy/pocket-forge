@@ -31,9 +31,9 @@ three sentences.>
    on purpose.
 3. `make shot` reviewed: <what the screenshots must show>.
 4. `make bench` within budget.
-5. `docs/progress.md` and the `CLAUDE.md` game section updated.
+5. `docs/progress.md` and the `AGENTS.md` game section updated.
 
 ## Check-in
 
 <What the person tries: the `make run` line, what to look for, the
-question Claude asks ("does the jump feel right?").>
+question the agent asks ("does the jump feel right?").>

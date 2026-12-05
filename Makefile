@@ -1,6 +1,19 @@
-LOVE_BIN ?= /Applications/love.app/Contents/MacOS/love
 LUAJIT ?= luajit
+# macOS: the app in /Applications and Homebrew's LuaJIT. Linux (and WSL2):
+# /setup's AppImage link in ~/.local/bin (else love on the PATH) and the
+# system's LuaJIT; a luarocks config names it as the interpreter (luarocks
+# would pick lua5.1 there) with its headers in include/luajit-2.1.
+ifeq ($(shell uname -s),Darwin)
+LOVE_BIN ?= /Applications/love.app/Contents/MacOS/love
 LUAJIT_DIR ?= $(shell brew --prefix luajit 2>/dev/null)
+ROCKS = luarocks --lua-version 5.1 --lua-dir="$(LUAJIT_DIR)"
+else
+LOVE_BIN ?= $(or $(wildcard $(HOME)/.local/bin/love),$(shell command -v love 2>/dev/null),love)
+LUAJIT_DIR ?= /usr
+ROCKS = LUAROCKS_CONFIG="$(CURDIR)/$(ROCKS_TREE)/config.lua" luarocks --lua-version 5.1
+ROCKS_CONFIG = lua_interpreter = "luajit"\nvariables = { LUA_DIR = "$(LUAJIT_DIR)", \
+	LUA_BINDIR = "$(LUAJIT_DIR)/bin", LUA_INCDIR = "$(LUAJIT_DIR)/include/luajit-2.1" }\n
+endif
 ROCKS_TREE := .rocks
 LUACHECK := $(ROCKS_TREE)/bin/luacheck
 BUSTED := $(ROCKS_TREE)/bin/busted
@@ -108,8 +121,9 @@ shellcheck:
 	shellcheck $(SHELL_SCRIPTS)
 
 rocks:
-	luarocks --lua-version 5.1 --lua-dir="$(LUAJIT_DIR)" --tree $(ROCKS_TREE) install luacheck
-	luarocks --lua-version 5.1 --lua-dir="$(LUAJIT_DIR)" --tree $(ROCKS_TREE) install busted
+	$(if $(ROCKS_CONFIG),@mkdir -p $(ROCKS_TREE) && printf '$(ROCKS_CONFIG)' > $(ROCKS_TREE)/config.lua)
+	$(ROCKS) --tree $(ROCKS_TREE) install luacheck
+	$(ROCKS) --tree $(ROCKS_TREE) install busted
 
 # Checks this computer (and the handheld, when tools/device.env exists); /setup fixes what it finds.
 doctor:

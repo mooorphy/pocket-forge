@@ -1,17 +1,20 @@
 ---
 name: setup
-description: Makes this Mac ready for pocket-forge (Homebrew tools, LÖVE 11.5, the lint and test tree, git identity), then, when the handheld is at hand (muOS, Knulli, ROCKNIX or ArkOS with PortMaster), Wi-Fi, SSH and a first install to its Ports menu. Re-runnable; starts from `make doctor` and fixes only what it reports.
+description: Makes this computer ready for pocket-forge (macOS with Homebrew; Linux or Windows through WSL2 with the package manager; LÖVE 11.5, the lint and test tree, git identity), then, when the handheld is at hand (muOS, Knulli, ROCKNIX or ArkOS with PortMaster), Wi-Fi, SSH and a first install to its Ports menu. Re-runnable; starts from `make doctor` and fixes only what it reports.
 disable-model-invocation: true
 ---
 
 # /setup
 
+Run this skill only when the person asks for it, never on your own.
 The person running this is usually not a programmer. Talk plainly, in the
 language they write in, one step at a time. Say what a step does before
 running it. When they have to do something themselves (on the handheld,
 in System Settings, in the Terminal app), give exactly one instruction,
-put any command for the Terminal on the clipboard with `pbcopy`, and wait
-for them to say it is done.
+put any command for the Terminal on the clipboard (`pbcopy` on macOS,
+`wl-copy` or `xclip -selection clipboard` on Linux, `clip.exe` on WSL2;
+without one, show the command on a line of its own), and wait for them to
+say it is done.
 
 Never print secrets. `tools/device.env` is gitignored and may hold the
 handheld's address; that is fine to show them, but it never goes into a
@@ -25,8 +28,10 @@ for this computer fails.
 
 - Everything ok: say so and stop. If the handheld section says "not set up
   yet", offer step 8.
-- Linux: pocket-forge supports Linux best-effort only. Read the `fix:`
-  lines out, stop there.
+- Linux or Windows through WSL2 (doctor's first line says which): steps
+  L1 to L3 replace steps 1 to 3; then go on with step 4. Linux is tested
+  headless (build and tests in a container), WSL2 is built for but
+  untested: say so.
 - Otherwise fix the FAIL lines in the order below, skipping what is ok,
   then run `make doctor` again.
 
@@ -85,6 +90,55 @@ for permission.
 
 "Permission denied" in `/Applications`: their user is not an
 administrator. Explain that and stop; an administrator has to install it.
+
+## L. Linux and WSL2 (instead of steps 1 to 3)
+
+WSL2 first: Windows 11 with WSL2 and Ubuntu installed (`wsl --install` in
+an administrator PowerShell, then a reboot; outside this skill), the repo
+cloned inside the Linux home (`~/`), not under `/mnt/c` (slow, and the
+skills link breaks there). LÖVE's window and sound come through WSLg.
+
+L1. Packages; the person runs the line (it asks for their password):
+   - Ubuntu, Debian (tested in the container): `sudo apt-get install make
+     git luajit libluajit-5.1-dev luarocks build-essential shellcheck jq
+     zip unzip rsync openssh-client curl`
+   - Fedora: `sudo dnf install make git luajit luajit-devel luarocks gcc
+     ShellCheck jq zip unzip rsync openssh-clients curl`
+   - Arch: `sudo pacman -S make git luajit luarocks base-devel shellcheck
+     jq zip unzip rsync openssh curl`
+   The Fedora and Arch names are untested; on "not found", search the
+   package manager for the name and use what it finds.
+L2. stylua 2.6.0 from its GitHub release (no package everywhere):
+   `stylua-linux-x86_64.zip` (or `stylua-linux-aarch64.zip`) from
+   `https://github.com/JohnnyMorganz/StyLua/releases/download/v2.6.0/`,
+   unzipped into `~/.local/bin`. `~/.local/bin` must be on the PATH
+   (Ubuntu adds it at the next login when it exists).
+L3. LÖVE 11.5: the official AppImage, x86_64 only (an ARM Linux computer
+   has no LÖVE 11.5 build: stop and say so). Pinned file (checked
+   2026-12-05, 5072064 bytes):
+   - URL: `https://github.com/love2d/love/releases/download/11.5/love-11.5-x86_64.AppImage`
+   - SHA-256: `65a673406431eff7167a15a032bf7a2e4ba50108e091eb7b176465831f9b5e00`
+
+   1. `rm -f out/love-11.5-x86_64.AppImage`, then
+      `curl -fL --create-dirs -o out/love-11.5-x86_64.AppImage <URL>` and
+      `sha256sum out/love-11.5-x86_64.AppImage`. A different hash: stop,
+      delete it, nothing is installed.
+   2. Extracted, so it needs no FUSE: `mkdir -p ~/.local/share/love-11.5
+      ~/.local/bin`, `chmod +x out/love-11.5-x86_64.AppImage`, then in
+      `~/.local/share/love-11.5` run the AppImage with
+      `--appimage-extract` (absolute path to the file in `out/`).
+   3. `ln -sf ~/.local/share/love-11.5/squashfs-root/AppRun ~/.local/bin/love`;
+      `~/.local/bin/love --version` must print `LOVE 11.5`. The Makefile
+      finds it there.
+   4. `rm -f out/love-11.5-x86_64.AppImage`.
+
+Then step 4: `make rocks` (on Linux it writes `.rocks/config.lua` so
+luarocks builds for LuaJIT, not the system's Lua 5.1).
+
+On WSL2 the handheld works over SSH as on any computer. The SD card:
+Windows shows it as a drive; `SD_MOUNT=/mnt/<letter>` (if the folder is
+empty, `sudo mkdir -p /mnt/<letter> && sudo mount -t drvfs <LETTER>:
+/mnt/<letter>`), and it is ejected in Windows.
 
 ## 4. Lint and test tools
 

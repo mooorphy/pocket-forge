@@ -1,6 +1,6 @@
 ---
 name: new-game
-description: Turns this pocket-forge repo into a new game from a one-line pitch. Checks the pitch against what the handheld can do, grills the idea in 3 to 5 short rounds, writes docs/game.md and the game's milestones, moves the demo to examples/, installs the skeleton with the chosen palette and fills the CLAUDE.md game section. Use as /new-game "<pitch>".
+description: Turns this pocket-forge repo into a new game from a one-line pitch. Checks the pitch against what the handheld can do, grills the idea in 3 to 5 short rounds, writes docs/game.md and the game's milestones, moves the demo to examples/, installs the skeleton with the chosen palette and fills the AGENTS.md game section. Use as /new-game "<pitch>".
 disable-model-invocation: true
 ---
 
@@ -8,8 +8,12 @@ disable-model-invocation: true
 
 Pitch: $ARGUMENTS
 
+(In an agent that does not fill in `$ARGUMENTS`, the pitch is what the
+person wrote with the skill. Run this skill only when the person asks for
+it, never on your own.)
+
 The person is usually not a programmer: they judge the game by playing
-it, Claude writes all code. Talk plainly, in the language they write in.
+it, the agent writes all code. Talk plainly, in the language they write in.
 Code, docs and comments stay English; in-game text is the language the
 grill settles.
 
@@ -57,6 +61,9 @@ Wait for their reply before the first round.
 recommended answers. The rules:
 
 - `AskUserQuestion`, at most 4 questions per round, 3 to 5 rounds.
+  Without that tool: the same round as a numbered list, each question
+  with lettered options, the recommended one first; they answer with
+  e.g. "1a 2b 3a".
 - Every question has a recommended option, listed first and marked
   "(Recommended)", fitted to the pitch, never generic. Choosing all
   recommendations must give a good game.
@@ -85,7 +92,7 @@ In this order, after their OK:
 
 1. `sh tools/examples.sh move`: the demo goes to `examples/<id>/`, the
    skeleton into `src/game/` and `tests/`, a placeholder game section into
-   `CLAUDE.md`.
+   `AGENTS.md`.
 2. `src/game/meta.lua`: `id` (lower case, digits and `-`, from the
    title), `title`, `desc` (one or two sentences), `genres` (PortMaster
    genres: action, adventure, arcade, casino/card, fps, platformer,
@@ -99,9 +106,9 @@ In this order, after their OK:
 4. `src/game/strings.lua`: `title` in capitals in the game's language.
 5. `docs/milestones/m1.md` to `m<n>.md` from `templates/milestone.md`.
 6. `docs/progress.md` from `templates/progress.md`, first row "Spec".
-7. The `CLAUDE.md` game section (between `<!-- game:start -->` and
-   `<!-- game:end -->`) from `templates/claude-game.md`.
-8. `make check` (the stop hook runs it too) must pass; `make shot`, Read
+7. The `AGENTS.md` game section (between `<!-- game:start -->` and
+   `<!-- game:end -->`) from `templates/game-section.md`.
+8. `make check` (in Claude Code the stop hook runs it too) must pass; `make shot`, Read
    `out/shots/title@3x.png`: the title shows in the new palette.
 
 Use Write and Edit for every file (the hooks format and lint what they

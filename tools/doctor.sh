@@ -36,9 +36,30 @@ note() {
 install_hint() {
     if [ "$os" = Darwin ]; then
         echo "brew install $1 (or run /setup)"
-    else
-        echo "install $1 with your package manager (stylua: its GitHub release or cargo)"
+        return
     fi
+    if [ "$1" = stylua ]; then
+        echo "run /setup (stylua comes from its GitHub release)"
+        return
+    fi
+    pkg=$1
+    for pm in apt-get dnf pacman; do
+        command -v "$pm" >/dev/null 2>&1 || continue
+        case "$pm:$1" in
+            apt-get:luajit) pkg="luajit libluajit-5.1-dev" ;;
+            apt-get:ssh) pkg=openssh-client ;;
+            dnf:luajit) pkg="luajit luajit-devel" ;;
+            dnf:ssh | pacman:ssh) pkg=openssh ;;
+            pacman:luajit) pkg=luajit ;;
+        esac
+        case "$pm" in
+            apt-get) echo "sudo apt-get install $pkg (or run /setup)" ;;
+            dnf) echo "sudo dnf install $pkg (or run /setup)" ;;
+            pacman) echo "sudo pacman -S $pkg (or run /setup)" ;;
+        esac
+        return
+    done
+    echo "install $1 with your package manager (or run /setup)"
 }
 
 check_brew() {
@@ -76,14 +97,14 @@ check_love() {
         if [ "$os" = Darwin ]; then
             bad "LÖVE 11.5 is missing ($bin)" "run /setup (it downloads LÖVE 11.5 to /Applications/love.app)"
         else
-            bad "LÖVE 11.5 is missing" "install LÖVE 11.5 (love2d.org) and set LOVE_BIN"
+            bad "LÖVE 11.5 is missing" "run /setup (it puts LÖVE 11.5's AppImage into ~/.local/share/love-11.5)"
         fi
         return
     fi
     version=$("$bin" --version 2>/dev/null | head -n 1)
     case "$version" in
         "LOVE 11.5"*) ok "LÖVE 11.5" ;;
-        *) bad "LÖVE reports '$version', the handheld runs 11.5" "install LÖVE 11.5 (run /setup on a Mac)" ;;
+        *) bad "LÖVE reports '$version', the handheld runs 11.5" "install LÖVE 11.5 (run /setup)" ;;
     esac
     if [ "$os" = Darwin ]; then
         app=${bin%/Contents/MacOS/love}
@@ -103,7 +124,11 @@ check_rocks() {
 
 check_git() {
     if ! command -v git >/dev/null 2>&1; then
-        bad "git is missing" "xcode-select --install"
+        if [ "$os" = Darwin ]; then
+            bad "git is missing" "xcode-select --install"
+        else
+            bad "git is missing" "$(install_hint git)"
+        fi
     elif [ -z "$(git config user.name 2>/dev/null)" ]; then
         bad "git has no user name for commits" "git config --global user.name \"<your name>\" (or run /setup)"
     elif [ -z "$(git config user.email 2>/dev/null)" ]; then
@@ -182,8 +207,14 @@ case "$os" in
         ok "macOS $(sw_vers -productVersion)"
         check_brew
         ;;
-    Linux) note "Linux: best-effort, no /setup; the checks below still apply" ;;
-    *) bad "unsupported system $os" "use macOS (or Linux, best-effort)" ;;
+    Linux)
+        if grep -qi microsoft /proc/version 2>/dev/null; then
+            ok "Windows through WSL2 (built for, untested)"
+        else
+            ok "Linux (tested headless: build and tests)"
+        fi
+        ;;
+    *) bad "unsupported system $os" "use macOS, Linux, or Windows through WSL2" ;;
 esac
 check_tools luajit luarocks stylua shellcheck jq zip rsync ssh
 check_love

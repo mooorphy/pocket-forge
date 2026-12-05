@@ -6,7 +6,8 @@ disable-model-invocation: true
 
 # /deploy
 
-Talk plainly, in the person's language. The handheld setup lives in
+Run this skill only when the person asks for it, never on your own. Talk
+plainly, in the person's language. The handheld setup lives in
 `tools/device.env` (gitignored); never copy its values into tracked files.
 
 ## 1. Ready?
