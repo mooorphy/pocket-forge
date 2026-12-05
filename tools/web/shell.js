@@ -1,5 +1,6 @@
 // The browser handheld around love.js (make web): sizes the screen to a
-// whole multiple of the game's 213x160 so pixels stay crisp, labels the
+// whole multiple of the game's 213x160 so pixels stay crisp (stretched to
+// the width on upright phones, where only 1x would fit), labels the
 // buttons with their keys, lights them on key presses and turns taps on
 // them into the same key events. Loaded before player.js.
 (function () {
@@ -126,9 +127,11 @@
     return Array.prototype.slice.call(document.querySelectorAll(selector));
   }
 
-  // Screen size: the largest whole scale that fits. love.js sizes its
+  // Screen size: the largest whole scale that fits (--k). love.js sizes its
   // drawing buffer to the canvas on every window resize; this handler is
-  // registered first, so love.js measures the new size.
+  // registered first, so love.js measures the new size. Below 2x (phones)
+  // whole steps leave most of the width empty, so the screen is stretched
+  // to the fractional fit (--fit) in CSS while the canvas keeps --k.
   var scale = 0;
   function layout() {
     var root = document.documentElement;
@@ -140,6 +143,7 @@
     var wide = window.innerWidth > window.innerHeight && window.innerHeight < 600;
     root.dataset.layout = wide ? "wide" : "tall";
     root.style.setProperty("--k", "1");
+    root.style.setProperty("--fit", "1");
     // What surrounds the screen at any scale: the bezel and the device's
     // padding, plus the controls on the side they sit (below or beside).
     var bezel = screen.parentElement;
@@ -151,14 +155,27 @@
     var chromeW = wide ? device.offsetWidth - screen.offsetWidth : bezelW + padW;
     var chromeH = wide ? bezelH + padH : device.offsetHeight - screen.offsetHeight;
     var slot = device.parentElement.clientWidth;
-    var pad = parseFloat(getComputedStyle(root).getPropertyValue("--page-pad")) || 16;
+    var pad = parseFloat(getComputedStyle(root).getPropertyValue("--page-pad"));
+    pad = isNaN(pad) ? 16 : pad;
     var availW = Math.min(slot, window.innerWidth - 2 * pad) - chromeW;
     var availH = window.innerHeight - 2 * pad - chromeH;
-    var k = Math.floor(Math.min(availW / VW, availH / VH));
-    scale = Math.max(1, Math.min(MAX_SCALE, k));
+    var fit = Math.min(MAX_SCALE, availW / VW, availH / VH);
+    scale = Math.max(1, Math.floor(fit));
     root.style.setProperty("--k", String(scale));
+    root.style.setProperty("--fit", String(scale >= 2 ? scale : Math.max(1, fit)));
   }
   window.addEventListener("resize", layout);
+
+  // love.js takes the canvas' CSS size from getBoundingClientRect, which
+  // includes the --fit stretch; it would render at that size and the game
+  // would letterbox itself at 1x. Report the unstretched box instead.
+  function keepWholeScale() {
+    var canvas = document.getElementById("canvas");
+    canvas.getBoundingClientRect = function () {
+      var r = Element.prototype.getBoundingClientRect.call(canvas);
+      return new DOMRect(r.x, r.y, canvas.offsetWidth, canvas.offsetHeight);
+    };
+  }
 
   function keyEvent(type, name) {
     var key = KEYS[name];
@@ -347,6 +364,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    keepWholeScale();
     layout();
     bindButtons();
     bindSound();

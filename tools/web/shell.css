@@ -22,6 +22,7 @@
   --dpad-cell: 38px;
   --face-cell: 42px;
   --k: 1;
+  --fit: 1;
   --pixel-font: "Silkscreen", ui-monospace, monospace;
   color-scheme: dark;
 }
@@ -121,17 +122,22 @@ a:focus-visible {
 .screen {
   --c: 3px;
   position: relative;
-  width: calc(213px * var(--k));
-  height: calc(160px * var(--k));
+  width: calc(213px * var(--fit));
+  height: calc(160px * var(--fit));
+  overflow: hidden;
   background: #000;
 }
 
+/* The canvas keeps the whole scale love.js renders at; --fit only stretches it. */
 #canvas {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   display: block;
-  width: 100%;
-  height: 100%;
+  width: calc(213px * var(--k));
+  height: calc(160px * var(--k));
+  transform: scale(calc(var(--fit) / var(--k)));
+  transform-origin: 0 0;
   image-rendering: pixelated;
   outline: none;
 }
@@ -519,6 +525,79 @@ kbd {
 
 .made {
   font-size: 13px;
+}
+
+/* Phones held upright: the handheld fills the width with little frame
+   around the screen, bigger buttons for thumbs. */
+@media (max-width: 480px) {
+  :root {
+    --page-pad: 0px;
+    --dpad-cell: 46px;
+    --face-cell: 52px;
+  }
+
+  .stage {
+    gap: 32px;
+  }
+
+  .device {
+    --c: 6px;
+    width: 100%;
+    gap: 12px;
+    padding: 10px 8px 16px;
+  }
+
+  .bezel {
+    padding: 6px;
+  }
+
+  .led {
+    top: 1px;
+    right: 8px;
+    width: 4px;
+    height: 4px;
+  }
+
+  .bezel-title,
+  .brand {
+    display: none;
+  }
+
+  .back,
+  .sound {
+    margin-bottom: 0;
+  }
+
+  .controls {
+    max-width: none;
+    padding: 4px 12px 0;
+    row-gap: 24px;
+  }
+
+  .help {
+    padding: 0 16px 24px;
+  }
+}
+
+/* Small phones (320 px): D-pad and face buttons still side by side. */
+@media (max-width: 360px) {
+  :root {
+    --dpad-cell: 40px;
+    --face-cell: 46px;
+  }
+
+  .legend td:nth-child(2) {
+    white-space: normal;
+  }
+}
+
+/* Touch screens: no keyboard, so no key hints on the buttons. */
+@media (pointer: coarse) {
+  .face-btn i,
+  .menu-btn i,
+  .key-hint {
+    display: none;
+  }
 }
 
 /* Phones held sideways: controls left and right of the screen, as little

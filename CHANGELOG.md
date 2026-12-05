@@ -11,6 +11,12 @@ port it by hand.
   screen is 213x160 times the largest whole scale that fits, the buttons
   show their keys and light up on key presses, a table lists what each
   button does in the game (from `Game.actions`, `tools/web_controls.lua`).
+- On a phone held upright the largest whole scale is 1x and left most of
+  the width empty. Below 2x the screen is now stretched to the width in
+  CSS (pixelated) while love.js keeps rendering at the whole scale: it
+  reads the canvas size from `getBoundingClientRect`, which counts the
+  stretch, so `tools/web/shell.js` reports the unstretched box. Upright
+  phones also get a frameless handheld, bigger buttons and no key hints.
 - `make web BACK=<url>` puts a "Back" link at the handheld's top left, for
   a site that embeds the game; without `BACK` there is none.
 - A "Mute" switch at the handheld's top right turns the sound off for any
