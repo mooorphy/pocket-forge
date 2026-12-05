@@ -14,15 +14,38 @@ function screen.begin()
     love.graphics.setColor(1, 1, 1)
 end
 
-function screen.finish()
-    love.graphics.setCanvas()
-    love.graphics.clear(0, 0, 0)
-    local w, h = love.graphics.getDimensions()
+-- Whole-number scale and top-left offset of the internal canvas on a w x h
+-- screen (black borders around it). Pure, so every handheld's screen can
+-- be checked in a unit test.
+function screen.layout(w, h)
     local s = math.max(1, math.floor(math.min(w / config.VW, h / config.VH)))
-    local x = math.floor((w - config.VW * s) / 2)
-    local y = math.floor((h - config.VH * s) / 2)
+    return s, math.floor((w - config.VW * s) / 2), math.floor((h - config.VH * s) / 2)
+end
+
+-- Draws the internal canvas into the active target of size w x h.
+local function present(w, h)
+    love.graphics.clear(0, 0, 0, 1)
+    local s, x, y = screen.layout(w, h)
     love.graphics.setColor(1, 1, 1)
     love.graphics.draw(screen.canvas, x, y, 0, s, s)
+end
+
+function screen.finish()
+    love.graphics.setCanvas()
+    present(love.graphics.getDimensions())
+end
+
+local composed = {} -- "WxH" -> canvas
+
+-- The internal canvas as a w x h screen shows it, borders included (shot
+-- mode's previews of other handhelds). Returns the composed canvas.
+function screen.compose(w, h)
+    local key = w .. "x" .. h
+    composed[key] = composed[key] or love.graphics.newCanvas(w, h)
+    love.graphics.setCanvas(composed[key])
+    present(w, h)
+    love.graphics.setCanvas()
+    return composed[key]
 end
 
 -- Encodes a canvas to PNG at a path relative to the working directory.

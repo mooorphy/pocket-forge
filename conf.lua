@@ -40,6 +40,16 @@ function love.conf(t)
     t.window.minheight = 160
     t.window.vsync = hasFlag("--bench") and 0 or 1
 
+    -- On a handheld (the PortMaster launcher sets POCKET_FORGE_DEVICE) the
+    -- window takes the whole screen at its own resolution; the canvas is
+    -- scaled by whole numbers with black borders (src/engine/render/screen.lua).
+    if os.getenv("POCKET_FORGE_DEVICE") == "1" then
+        t.window.fullscreen = true
+        t.window.fullscreentype = "desktop"
+        t.window.width = 0
+        t.window.height = 0
+    end
+
     -- Headless modes: no window, no graphics, no audio.
     if hasFlag("--sim") or hasFlag("--replay") or hasFlag("--bench", "list") then
         t.window = false

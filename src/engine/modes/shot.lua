@@ -6,6 +6,8 @@
 --                            into <out>/box/ and <out>/preview/
 --   presets                  a sheet per palette preset (presets/palettes/)
 --   palette                  the same sheet for the game's own palette
+-- --screen <w>x<h>|all saves each shot as that handheld's screen shows it
+-- (<name>@<w>x<h>.png, black borders included) instead of 1x and 3x.
 -- A scene runs `frames` fixed steps (--frames overrides) with its optional
 -- input timeline, then draws once.
 local config = require("src.config")
@@ -24,10 +26,35 @@ local shot = {}
 local DEFAULT_FRAMES = 30
 local cover -- the catalogue cover's canvas
 
+local screens -- with --screen: { { w, h }, ... } to compose each shot on
+
+-- Saves the internal canvas at 1x and 3x, or with --screen as each screen
+-- shows it (<name>@<w>x<h>.png, borders included).
 local function save(path)
     love.graphics.setCanvas()
+    if screens then
+        for _, s in ipairs(screens) do
+            local file = path:gsub("%.png$", ("@%dx%d.png"):format(s[1], s[2]))
+            screen.savePng(screen.compose(s[1], s[2]), file)
+        end
+        return
+    end
     screen.savePng(screen.canvas, path)
     screen.savePng(screen.canvas, (path:gsub("%.png$", "@3x.png")), 3)
+end
+
+-- "all" (config.screens) or "<w>x<h>" -> list of { w, h }; nil if malformed.
+local function parseScreens(arg)
+    local names = arg == "all" and config.screens or { arg }
+    local list = {}
+    for i, name in ipairs(names) do
+        local w, h = tostring(name):match("^(%d+)x(%d+)$")
+        if not w then
+            return nil
+        end
+        list[i] = { tonumber(w), tonumber(h) }
+    end
+    return list
 end
 
 local function draw(inst, path)
@@ -122,6 +149,13 @@ local function renderCatalogue(out)
 end
 
 function shot.load(opts)
+    if opts.screen then
+        screens = parseScreens(opts.screen)
+        if not screens then
+            print(("bad --screen %q, expected <w>x<h> or all"):format(opts.screen))
+            return app.finish(2)
+        end
+    end
     screen.init()
     if Game.load then
         Game.load()

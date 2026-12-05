@@ -19,6 +19,19 @@ config.budget = {
 
 config.bench = { warmup = 10 } -- frames before measuring starts
 
+-- CPU time per frame (step and draw up to the present; the GPU's share
+-- shows only in the frame time), measured on the RG35XX SP. The slowest
+-- target, the RK3326 (A35 cores, the same Mali-G31 GPU class), is taken as
+-- about twice as slow on the CPU, so the SP keeps half the frame budget.
+-- An estimate from the core types until a handheld with that chip reports.
+config.budget.cpuMsAvg = 6.0
+config.budget.cpuMsP95 = 7.0
+
+-- Screens of the target handhelds (docs/forge/milestones/m5.md), for
+-- `make shot SCREEN=all`: the canvas is scaled by whole numbers with black
+-- borders on each.
+config.screens = { "640x480", "720x480", "720x720", "960x544", "480x320" }
+
 -- muOS sleep (src/core/sleep.lua); play mode only.
 config.device = {
     sleepMarker = "/run/muos/recent_wake", -- exists from sleep start until ~6 s after the wake

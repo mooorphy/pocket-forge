@@ -1,7 +1,9 @@
 -- Runs Game.bench cases with vsync off: every rendered frame steps the
 -- instance once and draws it; the case's drive(inst, frame) forces the
 -- sweep (camera, positions). After config.bench.warmup frames it records
--- frame times and draw calls, writes out/bench-<case>.json per case and
+-- frame times, CPU times (update start to the end of draw, before the
+-- present: the GPU's share is only in the frame time) and draw calls,
+-- writes out/bench-<case>.json per case and
 -- exits 1 when any case is over config.budget. It also reports how long
 -- Game.load took (generated art and sounds), without a budget.
 -- `--bench list` prints the case names, one per line, and runs nothing.
@@ -14,7 +16,8 @@ local screen = require("src.engine.render.screen")
 
 local bench = {}
 
-local queue, case, inst, idle, frame, frameTimes, maxDraws
+local queue, case, inst, idle, frame, frameTimes, cpuTimes, maxDraws
+local stepStart -- love.timer at the start of this frame's update
 local loadMs = 0
 local failed = 0
 
@@ -22,14 +25,20 @@ local function percentile(sorted, p)
     return sorted[math.max(1, math.ceil(#sorted * p))]
 end
 
-local function report()
+-- Sorted copy, average and p95 of a list of times.
+local function stats(times)
     local sorted, sum = {}, 0
-    for i, t in ipairs(frameTimes) do
+    for i, t in ipairs(times) do
         sorted[i] = t
         sum = sum + t
     end
     table.sort(sorted)
-    local avg, p95 = sum / #sorted, percentile(sorted, 0.95)
+    return sorted, sum / #sorted, percentile(sorted, 0.95)
+end
+
+local function report()
+    local sorted, avg, p95 = stats(frameTimes)
+    local _, cpuAvg, cpuP95 = stats(cpuTimes)
     local b = config.budget
     local over = {}
     if avg > b.frameMsAvg then
@@ -38,12 +47,19 @@ local function report()
     if p95 > b.frameMsP95 then
         over[#over + 1] = ("p95 %.2f ms > %.2f"):format(p95, b.frameMsP95)
     end
+    if cpuAvg > b.cpuMsAvg then
+        over[#over + 1] = ("cpu avg %.2f ms > %.2f"):format(cpuAvg, b.cpuMsAvg)
+    end
+    if cpuP95 > b.cpuMsP95 then
+        over[#over + 1] = ("cpu p95 %.2f ms > %.2f"):format(cpuP95, b.cpuMsP95)
+    end
     if maxDraws > b.drawCallsMax then
         over[#over + 1] = ("draw calls %d > %d"):format(maxDraws, b.drawCallsMax)
     end
     local json = (
         '{"case":"%s","frames":%d,"frameMsAvg":%.3f,"frameMsP95":%.3f,"frameMsMax":%.3f,'
-        .. '"drawCallsMax":%d,"budget":{"frameMsAvg":%.3f,"frameMsP95":%.3f,"drawCallsMax":%d},'
+        .. '"drawCallsMax":%d,"cpuMsAvg":%.3f,"cpuMsP95":%.3f,'
+        .. '"budget":{"frameMsAvg":%.3f,"frameMsP95":%.3f,"cpuMsAvg":%.3f,"cpuMsP95":%.3f,"drawCallsMax":%d},'
         .. '"loadMs":%.1f,"pass":%s}\n'
     ):format(
         case.name,
@@ -52,8 +68,12 @@ local function report()
         p95,
         sorted[#sorted],
         maxDraws,
+        cpuAvg,
+        cpuP95,
         b.frameMsAvg,
         b.frameMsP95,
+        b.cpuMsAvg,
+        b.cpuMsP95,
         b.drawCallsMax,
         loadMs,
         tostring(#over == 0)
@@ -63,12 +83,17 @@ local function report()
     f:write(json)
     f:close()
     print(
-        ("bench %s: %d frames, avg %.2f ms, p95 %.2f ms, max %.2f ms, max draws %d -> %s"):format(
+        (
+            "bench %s: %d frames, avg %.2f ms, p95 %.2f ms, max %.2f ms, "
+            .. "cpu avg %.2f p95 %.2f ms, max draws %d -> %s"
+        ):format(
             case.name,
             #sorted,
             avg,
             p95,
             sorted[#sorted],
+            cpuAvg,
+            cpuP95,
             maxDraws,
             path
         )
@@ -85,7 +110,7 @@ local function nextCase()
         return app.finish(failed == 0 and 0 or 1)
     end
     inst = Game.new(case.seed or 1, case.opts or {})
-    frame, frameTimes, maxDraws = 0, {}, 0
+    frame, frameTimes, cpuTimes, maxDraws = 0, {}, {}, 0
 end
 
 function bench.load(opts)
@@ -121,6 +146,7 @@ function bench.update(dt)
     if not case then
         return
     end
+    stepStart = love.timer.getTime()
     frame = frame + 1
     if frame > config.bench.warmup then
         frameTimes[#frameTimes + 1] = dt * 1000
@@ -139,6 +165,8 @@ function bench.draw()
     inst:draw()
     screen.finish()
     if frame > config.bench.warmup then
+        -- Before love.run presents the frame: the CPU's share only.
+        cpuTimes[#cpuTimes + 1] = (love.timer.getTime() - stepStart) * 1000
         maxDraws = math.max(maxDraws, love.graphics.getStats().drawcalls)
     end
     if #frameTimes >= case.frames then

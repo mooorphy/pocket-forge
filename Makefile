@@ -12,6 +12,7 @@ CASE ?= all
 OPTS ?=
 SEED ?=
 FRAMES ?=
+SCREEN ?=
 TARGET ?= ssh
 GAME ?=
 YES ?=
@@ -50,7 +51,7 @@ sounds:
 
 shot:
 	@mkdir -p out/shots
-	POCKET_FORGE_GAME="$(GAME)" "$(LOVE_BIN)" . --shot "$(SCENE)" --out out/shots $(if $(FRAMES),--frames $(FRAMES))
+	POCKET_FORGE_GAME="$(GAME)" "$(LOVE_BIN)" . --shot "$(SCENE)" --out out/shots $(if $(FRAMES),--frames $(FRAMES)) $(if $(SCREEN),--screen $(SCREEN))
 
 bench:
 	@mkdir -p out

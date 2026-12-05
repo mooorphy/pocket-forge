@@ -2,7 +2,7 @@
 --   (none) [--seed N] [--opt key=value ...]      normal game
 --   --sim <scenario|all>                          headless sim scenarios
 --   --replay <file|all>                           headless replay regression
---   --shot <scene|all> [--out dir|file.png] [--frames N]
+--   --shot <scene|all> [--out dir|file.png] [--frames N] [--screen WxH|all]
 --   --bench <case|all>                            benchmark against the budget
 -- --opt values become the game's opts (numbers and true/false converted).
 local Contract = require("src.core.contract")
@@ -32,6 +32,9 @@ local function parse(args)
             i = i + 1
         elseif a == "--out" then
             opts.out = nextArg
+            i = i + 1
+        elseif a == "--screen" then
+            opts.screen = nextArg
             i = i + 1
         elseif a == "--frames" then
             opts.frames = tonumber(nextArg)

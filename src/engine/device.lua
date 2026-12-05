@@ -2,6 +2,7 @@
 -- POCKET_FORGE_DEVICE=1 and tees stdout into log.txt, which
 -- `make device-logs` prints. Silent everywhere else.
 local config = require("src.config")
+local screen = require("src.engine.render.screen")
 
 local device = {}
 
@@ -55,7 +56,8 @@ function device.startup()
     log("renderer %s %s / %s / %s", name, version, vendor, renderer)
     local w, h = love.graphics.getDimensions()
     local dw, dh = love.window.getDesktopDimensions()
-    log("window %dx%d, desktop %dx%d", w, h, dw, dh)
+    local scale, ox, oy = screen.layout(w, h)
+    log("window %dx%d, desktop %dx%d, scale %dx, borders %d/%d px", w, h, dw, dh, scale, ox, oy)
     local sticks = love.joystick.getJoysticks()
     log("joysticks %d", #sticks)
     for i, js in ipairs(sticks) do

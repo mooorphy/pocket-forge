@@ -66,14 +66,22 @@ Pinned file (checked 2026-11-23, 10431117 bytes):
 1. If `/Applications/love.app` exists but is not 11.5, ask before
    replacing it; move the old one to the Trash
    (`mv /Applications/love.app ~/.Trash/love-old.app`), never delete it.
-2. Download into a fresh temporary folder (`mktemp -d`), then
-   `shasum -a 256` the zip. A different hash: stop, delete the download,
-   tell them the file did not match and nothing was installed.
-3. `ditto -x -k <zip> /Applications/` (keeps the app bundle intact).
+Run these from the repo root, exactly as written: `.claude/settings.json`
+allows these commands verbatim, so a changed path or flag asks the person
+for permission.
+
+2. `rm -f out/love-11.5-macos.zip` (never reuse an old download), then
+   `curl -fL --create-dirs -o out/love-11.5-macos.zip <URL>` and
+   `shasum -a 256 out/love-11.5-macos.zip`. A different hash: stop, run
+   `rm -f out/love-11.5-macos.zip`, tell them the file did not match and
+   nothing was installed.
+3. `ditto -x -k out/love-11.5-macos.zip /Applications/` (keeps the app
+   bundle intact).
 4. `xattr -dr com.apple.quarantine /Applications/love.app` (otherwise
    macOS refuses to open it).
 5. `/Applications/love.app/Contents/MacOS/love --version` must print
    `LOVE 11.5`.
+6. `rm -f out/love-11.5-macos.zip`.
 
 "Permission denied" in `/Applications`: their user is not an
 administrator. Explain that and stop; an administrator has to install it.

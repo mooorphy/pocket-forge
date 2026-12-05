@@ -95,11 +95,11 @@ sd_eject() {
 
 # Prints one bench JSON (stdin) as a table row; exit status 1 when over budget.
 bench_row() {
-    sed -E 's/.*"case":"([^"]*)".*"frameMsAvg":([0-9.]+),"frameMsP95":([0-9.]+),"frameMsMax":([0-9.]+),"drawCallsMax":([0-9]+).*"loadMs":([0-9.]+),"pass":([a-z]+).*/\1 \2 \3 \4 \5 \6 \7/' |
+    sed -E 's/.*"case":"([^"]*)".*"frameMsAvg":([0-9.]+),"frameMsP95":([0-9.]+),"frameMsMax":([0-9.]+),"drawCallsMax":([0-9]+),"cpuMsAvg":([0-9.]+),"cpuMsP95":([0-9.]+).*"loadMs":([0-9.]+),"pass":([a-z]+).*/\1 \2 \3 \4 \5 \6 \7 \8 \9/' |
         {
-            read -r name avg p95 max draws load pass
-            printf '%-14s avg %6.2f  p95 %6.2f  max %6.2f  draws %3d  load %6.0f ms  %s\n' \
-                "$name" "$avg" "$p95" "$max" "$draws" "$load" "$([ "$pass" = true ] && echo ok || echo "OVER BUDGET")"
+            read -r name avg p95 max draws cpu cpu95 load pass
+            printf '%-14s avg %6.2f  p95 %6.2f  max %6.2f  cpu %5.2f/%5.2f  draws %3d  load %6.0f ms  %s\n' \
+                "$name" "$avg" "$p95" "$max" "$cpu" "$cpu95" "$draws" "$load" "$([ "$pass" = true ] && echo ok || echo "OVER BUDGET")"
             [ "$pass" = true ]
         }
 }
