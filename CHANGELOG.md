@@ -11,6 +11,8 @@ port it by hand.
   screen is 213x160 times the largest whole scale that fits, the buttons
   show their keys and light up on key presses, a table lists what each
   button does in the game (from `Game.actions`, `tools/web_controls.lua`).
+- `make web BACK=<url>` puts a "Back" link at the handheld's top left, for
+  a site that embeds the game; without `BACK` there is none.
 - A "Mute" switch at the handheld's top right turns the sound off for any
   game (it suspends love.js's AudioContext and keeps it suspended).
 - Quit in a browser started nothing and left a black screen (love.js

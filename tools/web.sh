@@ -74,8 +74,21 @@ cp "$CACHE/license.txt" "$OUT/love.js-license.txt"
 cp dist/game.love "$OUT/$game"
 
 # The handheld around the game (tools/web/): its page, the Silkscreen font
-# with its license, and the game's title and controls.
-sed "s/@GAME@/$game/" tools/web/index.html >"$OUT/index.html"
+# with its license, and the game's title and controls. BACK=<url> (make web
+# BACK=...) adds a "Back" link to the page that embeds the game; without
+# it the link is left out.
+BACK=${BACK:-}
+case "$BACK" in
+    *[!A-Za-z0-9/:._~?#=%-]*)
+        echo "web: BACK=$BACK has characters a link here cannot take; use a plain URL or path." >&2
+        exit 1
+        ;;
+esac
+if [ -n "$BACK" ]; then
+    sed -e "s/@GAME@/$game/" -e "s|@BACK@|$BACK|" tools/web/index.html >"$OUT/index.html"
+else
+    sed -e "s/@GAME@/$game/" -e "/data-back/d" tools/web/index.html >"$OUT/index.html"
+fi
 cp tools/web/shell.css tools/web/shell.js "$OUT/"
 cp assets/fonts/Silkscreen-Regular.ttf assets/fonts/OFL.txt "$OUT/fonts/"
 "${LUAJIT:-luajit}" tools/web_controls.lua >"$OUT/controls.json"

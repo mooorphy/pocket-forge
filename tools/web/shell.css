@@ -80,7 +80,8 @@ a:focus-visible {
 .device {
   --c: 8px;
   display: grid;
-  grid-template-areas: "sound" "bezel" "controls" "brand";
+  grid-template-areas: "back sound" "bezel bezel" "controls controls" "brand brand";
+  grid-template-columns: 1fr 1fr;
   justify-items: center;
   gap: 18px;
   padding: 18px 16px 14px;
@@ -403,10 +404,21 @@ kbd {
   color: var(--edge-light);
 }
 
-/* Sound switch at the handheld's top right: pressed means muted. */
+/* Top row of the handheld: "Back" (make web BACK=...) left, the sound
+   switch right (pressed means muted). */
+.back {
+  grid-area: back;
+  justify-self: start;
+  text-decoration: none;
+}
+
 .sound {
   grid-area: sound;
   justify-self: end;
+}
+
+.back,
+.sound {
   margin-bottom: -8px;
   display: flex;
   align-items: center;
@@ -423,16 +435,19 @@ kbd {
   touch-action: manipulation;
 }
 
+.back svg,
 .sound svg {
   width: 18px;
   height: 18px;
   fill: currentColor;
 }
 
+.back:hover,
 .sound:hover {
   color: var(--text);
 }
 
+.back:focus-visible,
 .sound:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
@@ -515,7 +530,7 @@ kbd {
 }
 
 [data-layout="wide"] .device {
-  grid-template-areas: "dpad bezel sound" "dpad bezel face" "dpad bezel menu";
+  grid-template-areas: "back bezel sound" "dpad bezel face" "dpad bezel menu";
   grid-template-columns: auto auto auto;
   align-items: center;
   column-gap: 12px;
@@ -538,6 +553,7 @@ kbd {
   display: none;
 }
 
+[data-layout="wide"] .back,
 [data-layout="wide"] .sound {
   margin-bottom: 0;
 }

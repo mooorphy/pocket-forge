@@ -169,7 +169,8 @@ and Quit starts the game anew (there is no Ports list to go back to).
 Tested in Chromium, phones simulated; other browsers and real phones are
 built for, untested.
 
-To put it online, `make web` builds `dist/web/`. Upload that folder to a
+To put it online, `make web` builds `dist/web/` (`make web BACK=/your/page/`
+adds a "Back" link to the page you link it from). Upload that folder to a
 web server that sends the headers in `dist/web/.htaccess` (Apache reads
 the file itself): love.js needs `Cross-Origin-Opener-Policy`,
 `Cross-Origin-Embedder-Policy` and, with a Content Security Policy,

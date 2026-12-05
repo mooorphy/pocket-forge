@@ -30,6 +30,7 @@ SCREEN ?=
 TARGET ?= ssh
 GAME ?=
 YES ?=
+BACK ?=
 
 .PHONY: run fmt fmt-check lint test game-check sim replays sounds shot bench check package shellcheck rocks \
 	port catalogue zip deploy zip-install device-logs device-bench remove-examples doctor web web-run
@@ -83,8 +84,9 @@ package:
 
 # The game in a browser: dist/web/ with love.js (LÖVE 11.5 as WebAssembly) in a handheld
 # (tools/web/), for any web server that sends the headers in dist/web/.htaccess.
+# BACK=<url> adds a "Back" link to the page that embeds the game.
 web: package
-	@LUAJIT="$(LUAJIT)" sh tools/web.sh
+	@LUAJIT="$(LUAJIT)" BACK="$(BACK)" sh tools/web.sh
 
 # Plays dist/web/ at http://127.0.0.1:8000/ with those headers.
 web-run: web

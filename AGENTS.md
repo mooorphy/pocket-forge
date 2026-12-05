@@ -68,7 +68,7 @@ to this contract.
 | `make remove-examples [YES=1]` | Delete `examples/` after a confirmation (they stay in git history) |
 | `make doctor` | Check this computer (fails on a problem) and the handheld (reported only), each problem with its fix; `/setup` fixes them |
 | `make shot SCENE=presets` | One sheet per palette preset to `out/shots/presets_<name>.png` |
-| `make web` | The game in a browser: `dist/web/` with love.js (pinned, SHA-256 checked, cached in `out/lovejs/`) inside the drawn handheld (`tools/web/`, labels from `controls.json`) and an `.htaccess` with the headers it needs |
+| `make web` | The game in a browser: `dist/web/` with love.js (pinned, SHA-256 checked, cached in `out/lovejs/`) inside the drawn handheld (`tools/web/`, labels from `controls.json`) and an `.htaccess` with the headers it needs; `BACK=<url>` adds a "Back" link to the embedding page |
 | `make web-run` | `make web`, then serves `dist/web/` at `http://127.0.0.1:8000/` with those headers (`tools/web_serve.py`) |
 
 Toolchain: Homebrew `lua` is 5.5 and breaks luacheck, so lint and tests run
