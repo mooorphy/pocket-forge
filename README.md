@@ -155,6 +155,26 @@ To give your game to a friend, `make zip` builds `dist/<id>.zip`. They
 copy it into `ports/autoinstall/` on their card's games partition and
 open PortMaster once; it installs the game with its cover.
 
+## Play in a browser
+
+`make web-run` builds your game for the browser and plays it at
+`http://127.0.0.1:8000/`: handy to show it to someone before it is on a
+card. The game runs inside a drawn handheld; each button shows the key
+that stands in for it and lights up when you press it, and a table next
+to it lists what the buttons do in your game. On a phone or tablet, tap
+the buttons (turn it sideways for a bigger screen). It uses
+[love.js](https://github.com/2dengine/love.js), LÖVE 11.5 compiled for
+the web (MIT), about 2 MB to download. Saves are gone after a reload,
+and Quit starts the game anew (there is no Ports list to go back to).
+Tested in Chromium, phones simulated; other browsers and real phones are
+built for, untested.
+
+To put it online, `make web` builds `dist/web/`. Upload that folder to a
+web server that sends the headers in `dist/web/.htaccess` (Apache reads
+the file itself): love.js needs `Cross-Origin-Opener-Policy`,
+`Cross-Origin-Embedder-Policy` and, with a Content Security Policy,
+`'unsafe-eval'`.
+
 ## Commands
 
 You rarely need them directly; the skills run them for you.
@@ -170,6 +190,7 @@ You rarely need them directly; the skills run them for you.
 | `make zip` | The install zip to share; `make zip-install` puts it into PortMaster's autoinstall on the handheld |
 | `make device-logs` | The game's log from the handheld |
 | `make remove-examples` | Delete `examples/` once you no longer need Lumen |
+| `make web-run` | Play the game in a browser; `make web` builds the folder to upload |
 
 ## Project structure
 

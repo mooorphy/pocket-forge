@@ -32,7 +32,7 @@ GAME ?=
 YES ?=
 
 .PHONY: run fmt fmt-check lint test game-check sim replays sounds shot bench check package shellcheck rocks \
-	port catalogue zip deploy zip-install device-logs device-bench remove-examples doctor
+	port catalogue zip deploy zip-install device-logs device-bench remove-examples doctor web web-run
 
 # OPTS="key=value ..." are passed to the game's new(seed, opts); GAME=<name> plays examples/<name>/.
 run:
@@ -80,6 +80,15 @@ package:
 	zip -9 -q -r dist/game.love main.lua conf.lua src assets $(wildcard lib) -x '*.DS_Store'
 	zip -9 -q -j dist/game.love dist/build.txt
 	@echo "dist/game.love (build $$(cat dist/build.txt))"
+
+# The game in a browser: dist/web/ with love.js (LÖVE 11.5 as WebAssembly) in a handheld
+# (tools/web/), for any web server that sends the headers in dist/web/.htaccess.
+web: package
+	@LUAJIT="$(LUAJIT)" sh tools/web.sh
+
+# Plays dist/web/ at http://127.0.0.1:8000/ with those headers.
+web-run: web
+	python3 tools/web_serve.py dist/web 8000
 
 # The PortMaster port from src/game/meta.lua: dist/port/ (PortMaster's layout plus muos/),
 # dist/port.env and dist/zip.list.

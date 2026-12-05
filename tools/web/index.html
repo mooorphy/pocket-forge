@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0918">
+<title>Loading</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="shell.css">
+<script src="shell.js"></script>
+</head>
+<body>
+<main class="stage">
+  <div class="device" data-device>
+    <button class="sound" type="button" aria-pressed="false" data-sound>
+      <svg class="sound-on" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5zM7 4h1v4H7zM9 2h1v1H9zM10 3h1v6h-1zM9 9h1v1H9z"/></svg>
+      <svg class="sound-off" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5zM7 4h1v1H7zM10 4h1v1h-1zM8 5h2v2H8zM7 7h1v1H7zM10 7h1v1h-1z"/></svg>
+      <span>Mute</span>
+    </button>
+    <div class="bezel">
+      <span class="led" data-led aria-hidden="true"></span>
+      <div class="screen" data-screen>
+        <canvas id="canvas" aria-label="Game screen"></canvas>
+        <div id="spinner" class="pending" aria-hidden="true"></div>
+      </div>
+      <p class="bezel-title" data-title aria-hidden="true"></p>
+    </div>
+    <div class="controls" aria-hidden="true">
+      <div class="dpad" data-dpad>
+        <span class="dpad-arm dpad-up" data-button="up"></span>
+        <span class="dpad-arm dpad-left" data-button="left"></span>
+        <span class="dpad-hub"></span>
+        <span class="dpad-arm dpad-right" data-button="right"></span>
+        <span class="dpad-arm dpad-down" data-button="down"></span>
+        <span class="key-hint dpad-hint" data-hint="dpad"></span>
+      </div>
+      <div class="face">
+        <span class="face-btn face-x" data-button="x"><b>X</b><i data-hint="x"></i></span>
+        <span class="face-btn face-y" data-button="y"><b>Y</b><i data-hint="y"></i></span>
+        <span class="face-btn face-a" data-button="a"><b>A</b><i data-hint="a"></i></span>
+        <span class="face-btn face-b" data-button="b"><b>B</b><i data-hint="b"></i></span>
+      </div>
+      <div class="menu">
+        <span class="menu-btn" data-button="select"><b>Select</b><i data-hint="select"></i></span>
+        <span class="menu-btn" data-button="start"><b>Start</b><i data-hint="start"></i></span>
+      </div>
+    </div>
+    <p class="brand" aria-hidden="true">pocket-forge</p>
+  </div>
+  <section class="help" aria-labelledby="help-title">
+    <h1 id="help-title" data-title-heading>Play in your browser</h1>
+    <p>Press <kbd data-hint="a"></kbd> to start: the game names the handheld's buttons, the keys below stand in for them. The sound starts with your first key or tap.</p>
+    <table class="legend">
+      <thead><tr><th scope="col">Button</th><th scope="col">Keys</th><th scope="col">In this game</th></tr></thead>
+      <tbody data-legend></tbody>
+    </table>
+    <p class="touch-note">On a phone or tablet, tap the buttons on the handheld. Turn it sideways for a bigger screen. The speaker at the handheld's top right turns the sound off and on.</p>
+    <p class="made">Made with <a href="https://github.com/mooorphy/pocket-forge">pocket-forge</a>. Runs on <a href="https://github.com/2dengine/love.js">love.js</a>.</p>
+  </section>
+</main>
+<script src="player.js?g=@GAME@"></script>
+</body>
+</html>

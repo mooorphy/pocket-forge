@@ -5,6 +5,51 @@ handheld taught along the way. Games made from the template are
 independent copies; when a lesson here matters for yours, ask Claude to
 port it by hand.
 
+## M9: a handheld in the browser (2026-12-05)
+
+- `make web` puts the game inside a drawn handheld (`tools/web/`): the
+  screen is 213x160 times the largest whole scale that fits, the buttons
+  show their keys and light up on key presses, a table lists what each
+  button does in the game (from `Game.actions`, `tools/web_controls.lua`).
+- A "Mute" switch at the handheld's top right turns the sound off for any
+  game (it suspends love.js's AudioContext and keeps it suspended).
+- Quit in a browser started nothing and left a black screen (love.js
+  ends the game without telling the page). Play mode now starts the game
+  anew at its title when `love.system.getOS()` is `"Web"`; on the
+  handheld and the computer Quit still quits. Porting: the `wantsQuit`
+  branch in `src/engine/modes/play.lua`.
+- love.js caches the game in the browser by file name and never checks it
+  again; the name now carries a hash of the package (it carried the build
+  id, which every uncommitted build shares, so a browser kept playing an
+  old build). It caches `love.wasm` by path the same way: mind that when
+  changing the pinned love.js commit in `tools/web.sh`.
+- Left Shift is a third key for B on the computer and in the browser
+  (`src/core/buttons.lua`); the handheld's mapping is unchanged (Z).
+  Right Shift stays Select only: it is Select's key on the handheld.
+- Taps on the buttons play the game (they send the same key events), so
+  phones and tablets work; held sideways the controls sit beside the
+  screen. Porting to a game made before M9: copy `tools/web/`,
+  `tools/web_controls.lua` and `tools/web.sh`.
+- love.js sizes its buffer to the canvas as shown and ignores the device
+  pixel ratio; it only follows a size change on the window's resize
+  event.
+
+## M8: play in a browser (2026-12-05)
+
+- `make web` builds `dist/web/` with love.js (LÖVE 11.5 as WebAssembly,
+  pinned and SHA-256 checked); `make web-run` plays it locally. Keyboard
+  only, saves last until a reload.
+- love.js runs PUC Lua 5.1, not LuaJIT: `src/core/purebit.lua` stands in
+  for `bit` (same results, tested against LuaJIT, so seeds and replays
+  match), and `sfx.lua` writes samples without `ffi`. Porting this to a
+  game made before M8: copy `src/core/purebit.lua`, the lines at the top
+  of `main.lua`, the `ffi` fallback in `src/engine/audio/sfx.lua`,
+  `tools/web.sh`, `tools/web_serve.py` and the two Makefile targets.
+- Hosting needs `Cross-Origin-Opener-Policy: same-origin`,
+  `Cross-Origin-Embedder-Policy: require-corp` and, with a CSP,
+  `'unsafe-eval'` (with only `'wasm-unsafe-eval'` love.js logs
+  `EvalError` every frame); `dist/web/.htaccess` sets them on Apache.
+
 ## M7: first public version (2026-12-05)
 
 - Published as a GitHub template under the MIT license (`LICENSE`).

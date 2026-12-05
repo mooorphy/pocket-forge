@@ -1,0 +1,563 @@
+/* The browser handheld (make web). Colours: the "night" palette preset. */
+@font-face {
+  font-family: "Silkscreen";
+  src: url("fonts/Silkscreen-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  --night: #0a0918;
+  --ink: #07060f;
+  --body: #1b1733;
+  --body-light: #241f44;
+  --edge: #2b2650;
+  --edge-light: #3a3366;
+  --text: #ece8f7;
+  --dim: #8c85ad;
+  --gold: #f2b33d;
+  --gold-deep: #b8691a;
+  --gold-light: #ffe9ae;
+  --error: #d0605a;
+  --page-pad: 16px;
+  --dpad-cell: 38px;
+  --face-cell: 42px;
+  --k: 1;
+  --pixel-font: "Silkscreen", ui-monospace, monospace;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background-color: var(--night);
+  background-image: radial-gradient(rgb(236 232 247 / 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--text);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overscroll-behavior: none;
+}
+
+a {
+  color: var(--gold);
+}
+
+a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* Stepped pixel corners. */
+.device,
+.bezel,
+.screen {
+  --c: 6px;
+  clip-path: polygon(
+    0 calc(var(--c) * 2), var(--c) calc(var(--c) * 2), var(--c) var(--c), calc(var(--c) * 2) var(--c),
+    calc(var(--c) * 2) 0, calc(100% - var(--c) * 2) 0, calc(100% - var(--c) * 2) var(--c),
+    calc(100% - var(--c)) var(--c), calc(100% - var(--c)) calc(var(--c) * 2), 100% calc(var(--c) * 2),
+    100% calc(100% - var(--c) * 2), calc(100% - var(--c)) calc(100% - var(--c) * 2),
+    calc(100% - var(--c)) calc(100% - var(--c)), calc(100% - var(--c) * 2) calc(100% - var(--c)),
+    calc(100% - var(--c) * 2) 100%, calc(var(--c) * 2) 100%, calc(var(--c) * 2) calc(100% - var(--c)),
+    var(--c) calc(100% - var(--c)), var(--c) calc(100% - var(--c) * 2), 0 calc(100% - var(--c) * 2)
+  );
+}
+
+.stage {
+  min-height: 100svh;
+  padding: var(--page-pad);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+}
+
+/* The handheld, upright: screen, then the controls. */
+.device {
+  --c: 8px;
+  display: grid;
+  grid-template-areas: "sound" "bezel" "controls" "brand";
+  justify-items: center;
+  gap: 18px;
+  padding: 18px 16px 14px;
+  background: linear-gradient(160deg, var(--body-light), var(--body) 55%);
+  box-shadow: inset 0 0 0 2px var(--edge), inset 0 -6px 0 rgb(0 0 0 / 0.25);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bezel {
+  grid-area: bezel;
+  position: relative;
+  padding: 14px 14px 8px;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--edge);
+}
+
+.led {
+  position: absolute;
+  top: 5px;
+  right: 14px;
+  width: 6px;
+  height: 6px;
+  background: var(--edge-light);
+}
+
+.led.is-on {
+  background: var(--gold);
+  box-shadow: 0 0 8px var(--gold);
+}
+
+.led.is-error {
+  background: var(--error);
+}
+
+.screen {
+  --c: 3px;
+  position: relative;
+  width: calc(213px * var(--k));
+  height: calc(160px * var(--k));
+  background: #000;
+}
+
+#canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  outline: none;
+}
+
+#spinner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 12px var(--pixel-font);
+  letter-spacing: 0.1em;
+  color: var(--dim);
+  pointer-events: none;
+}
+
+#spinner.pending::after,
+#spinner.loading::after {
+  content: "Loading";
+  animation: blink 1s steps(2) infinite;
+}
+
+#spinner.error::after {
+  content: "Could not start";
+  color: var(--error);
+}
+
+#spinner:not([class]),
+#spinner[class=""] {
+  display: none;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.bezel-title {
+  margin: 6px 0 0;
+  min-height: 1.2em;
+  text-align: center;
+  font: 11px/1.2 var(--pixel-font);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-deep);
+}
+
+.controls {
+  grid-area: controls;
+  display: grid;
+  grid-template-areas: "dpad . face" "menu menu menu";
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  width: 100%;
+  min-width: 260px;
+  max-width: 420px;
+  row-gap: 30px;
+  column-gap: 12px;
+  touch-action: none;
+}
+
+/* D-pad: one touch zone, arms only show which way is pressed. */
+.dpad {
+  grid-area: dpad;
+  position: relative;
+  display: grid;
+  grid-template: repeat(3, var(--dpad-cell)) / repeat(3, var(--dpad-cell));
+  touch-action: none;
+  cursor: pointer;
+}
+
+.dpad-arm,
+.dpad-hub {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--edge), inset 0 -4px 0 rgb(0 0 0 / 0.5);
+}
+
+.dpad-up {
+  grid-area: 1 / 2;
+}
+
+.dpad-left {
+  grid-area: 2 / 1;
+}
+
+.dpad-hub {
+  grid-area: 2 / 2;
+  box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.5);
+}
+
+.dpad-right {
+  grid-area: 2 / 3;
+}
+
+.dpad-down {
+  grid-area: 3 / 2;
+}
+
+.dpad-arm::after {
+  content: "";
+  position: absolute;
+  margin: calc((var(--dpad-cell) - 8px) / 2) 0 0 calc((var(--dpad-cell) - 8px) / 2);
+  width: 8px;
+  height: 8px;
+  background: var(--edge-light);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.dpad-arm {
+  position: relative;
+}
+
+.dpad-down::after {
+  transform: rotate(180deg);
+}
+
+.dpad-left::after {
+  transform: rotate(-90deg);
+}
+
+.dpad-right::after {
+  transform: rotate(90deg);
+}
+
+.dpad-arm.is-down {
+  background: var(--gold-deep);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+.dpad-arm.is-down::after {
+  background: var(--gold-light);
+}
+
+.dpad-hint {
+  position: absolute;
+  left: 50%;
+  bottom: -20px;
+  transform: translateX(-50%);
+}
+
+/* Face buttons in a diamond: X top, Y left, A right, B bottom. */
+.face {
+  grid-area: face;
+  display: grid;
+  grid-template: repeat(3, var(--face-cell)) / repeat(3, var(--face-cell));
+}
+
+.face-x {
+  grid-area: 1 / 2;
+}
+
+.face-y {
+  grid-area: 2 / 1;
+}
+
+.face-a {
+  grid-area: 2 / 3;
+}
+
+.face-b {
+  grid-area: 3 / 2;
+}
+
+.face-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--edge-light);
+  box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.35), 0 0 0 2px var(--ink);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.face-btn b {
+  font: 13px var(--pixel-font);
+  color: var(--text);
+}
+
+.face-a {
+  background: var(--gold);
+}
+
+.face-a b {
+  color: var(--ink);
+}
+
+.face-b {
+  background: var(--gold-deep);
+}
+
+.face-btn.is-down {
+  transform: translateY(2px);
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.35), 0 0 0 2px var(--ink), 0 0 14px var(--gold);
+}
+
+/* Key hints: the keyboard key that stands in for a button. */
+.face-btn i,
+.menu-btn i,
+.key-hint,
+kbd {
+  font: 9px/1 var(--pixel-font);
+  font-style: normal;
+  color: var(--dim);
+  background: var(--ink);
+  padding: 3px 4px 2px;
+  box-shadow: inset 0 0 0 1px var(--edge-light);
+  white-space: nowrap;
+}
+
+.face-btn i {
+  position: absolute;
+  right: -10px;
+  bottom: -6px;
+}
+
+.face-btn i:empty,
+.menu-btn i:empty,
+.key-hint:empty {
+  display: none;
+}
+
+.menu {
+  grid-area: menu;
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+}
+
+.menu-btn {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.menu-btn::before {
+  content: "";
+  width: 44px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--edge-light);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.35), 0 0 0 2px var(--ink);
+}
+
+.menu-btn b {
+  font: 9px var(--pixel-font);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.menu-btn.is-down::before {
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 12px var(--gold);
+}
+
+.is-unused {
+  opacity: 0.4;
+}
+
+.brand {
+  grid-area: brand;
+  margin: 0;
+  font: 10px var(--pixel-font);
+  letter-spacing: 0.3em;
+  color: var(--edge-light);
+}
+
+/* Sound switch at the handheld's top right: pressed means muted. */
+.sound {
+  grid-area: sound;
+  justify-self: end;
+  margin-bottom: -8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--edge-light);
+  color: var(--dim);
+  font: 10px/1 var(--pixel-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sound svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.sound:hover {
+  color: var(--text);
+}
+
+.sound:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.sound[aria-pressed="true"] {
+  color: var(--gold);
+  box-shadow: inset 0 0 0 2px var(--gold-deep);
+}
+
+.sound .sound-off,
+.sound[aria-pressed="true"] .sound-on {
+  display: none;
+}
+
+.sound[aria-pressed="true"] .sound-off {
+  display: block;
+}
+
+/* Help next to (or under) the handheld. */
+.help {
+  max-width: 24rem;
+  color: var(--dim);
+  font-size: 15px;
+}
+
+.help h1 {
+  margin: 0 0 12px;
+  font: 20px/1.3 var(--pixel-font);
+  color: var(--gold);
+}
+
+.help kbd {
+  font-size: 11px;
+  color: var(--text);
+}
+
+.legend {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.legend th,
+.legend td {
+  padding: 6px 8px 6px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--edge);
+}
+
+.legend thead th {
+  font: 10px var(--pixel-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--edge-light);
+}
+
+.legend tbody th {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.legend td:nth-child(2) {
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.made {
+  font-size: 13px;
+}
+
+/* Phones held sideways: controls left and right of the screen, as little
+   frame as possible so a 2x screen fits the height. */
+:root[data-layout="wide"] {
+  --page-pad: 4px;
+  --dpad-cell: 34px;
+  --face-cell: 38px;
+}
+
+[data-layout="wide"] .device {
+  grid-template-areas: "dpad bezel sound" "dpad bezel face" "dpad bezel menu";
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+  padding: 6px 12px;
+}
+
+[data-layout="wide"] .bezel {
+  padding: 8px;
+}
+
+[data-layout="wide"] .led {
+  top: 1px;
+  right: 8px;
+  width: 4px;
+  height: 4px;
+}
+
+[data-layout="wide"] .bezel-title {
+  display: none;
+}
+
+[data-layout="wide"] .sound {
+  margin-bottom: 0;
+}
+
+[data-layout="wide"] .controls {
+  display: contents;
+}
+
+[data-layout="wide"] .brand {
+  display: none;
+}
+
+[data-layout="wide"] .menu {
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #spinner.pending::after,
+  #spinner.loading::after {
+    animation: none;
+  }
+}

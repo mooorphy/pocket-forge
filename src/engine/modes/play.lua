@@ -152,7 +152,13 @@ function play.update(dt)
         if recording then
             saveRecording()
         end
-        love.event.quit()
+        if love.system.getOS() == "Web" then
+            -- In a browser (make web) there is no Ports list to go back to,
+            -- and love.js would leave a black screen: start the game anew.
+            newInstance(launchOpts)
+        else
+            love.event.quit()
+        end
     end
 end
 

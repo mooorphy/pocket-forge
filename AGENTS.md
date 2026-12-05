@@ -11,7 +11,11 @@ M1 to M7, progress) is in `docs/forge/`.
 ## Engine and hardware (fixed)
 
 - LÖVE 11.5, Lua 5.1/LuaJIT only: no `//`, `<const>`, bitwise operators or
-  `utf8`. Use the `bit` library for integer math.
+  `utf8`. Use the `bit` library for integer math. Keep LuaJIT-only
+  features (`ffi`, `jit`) optional: the browser build (`make web`,
+  love.js) runs PUC Lua 5.1, where `main.lua` installs
+  `src/core/purebit.lua` as `bit` and `sfx.lua` writes samples without
+  `ffi`.
 - Internal resolution 213x160, scaled by whole numbers with black borders
   (3x on 640x480, 720x480, 720x720, 960x544; 2x on 480x320).
 - Fixed 60 Hz timestep everywhere. No randomness without an explicit seed
@@ -64,6 +68,8 @@ to this contract.
 | `make remove-examples [YES=1]` | Delete `examples/` after a confirmation (they stay in git history) |
 | `make doctor` | Check this computer (fails on a problem) and the handheld (reported only), each problem with its fix; `/setup` fixes them |
 | `make shot SCENE=presets` | One sheet per palette preset to `out/shots/presets_<name>.png` |
+| `make web` | The game in a browser: `dist/web/` with love.js (pinned, SHA-256 checked, cached in `out/lovejs/`) inside the drawn handheld (`tools/web/`, labels from `controls.json`) and an `.htaccess` with the headers it needs |
+| `make web-run` | `make web`, then serves `dist/web/` at `http://127.0.0.1:8000/` with those headers (`tools/web_serve.py`) |
 
 Toolchain: Homebrew `lua` is 5.5 and breaks luacheck, so lint and tests run
 on LuaJIT with luacheck and busted in the gitignored `.rocks/` tree. The
@@ -81,7 +87,8 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
   replay codec, runner, sim DSL (timeline and bots), contract check,
   palette (preset format with UI roles), synth, music (songs and ambience,
   incremental), WAV, save (two-slot key/value), volume, sprite kit
-  (material sprites to a colour grid).
+  (material sprites to a colour grid), purebit (LuaJIT's `bit` in pure
+  Lua, for the browser).
 - `src/engine/`: LÖVE-facing and generic: `app` (args, mode dispatch),
   `input`, `storage` (save files, play mode only), `modes/` (play, sim,
   replay, shot, bench), `render/` (screen, atlas, pixel, font),
@@ -118,7 +125,11 @@ Makefile uses `LOVE_BIN=/Applications/love.app/Contents/MacOS/love`
   probe), `device.sh` (deploy, zip install, logs, bench on the detected
   firmware: `src/core/firmware.lua`; settings in the gitignored
   `tools/device.env`, template `device.env.example`), `port/launcher.sh`
-  (PortMaster launcher template). `src/engine/device.lua` logs startup facts on the handheld
+  (PortMaster launcher template), `web.sh` and `web_serve.py` (`make web`,
+  `make web-run`), `web/` (the browser handheld: page, styles, script;
+  the screen sizes to whole scales, taps send the buttons' keys) and
+  `web_controls.lua` (title, keys and the game's actions per button as
+  `controls.json`). `src/engine/device.lua` logs startup facts on the handheld
   (`POCKET_FORGE_DEVICE=1` from the launcher). `assets/fonts/`: Silkscreen
   with its license.
 

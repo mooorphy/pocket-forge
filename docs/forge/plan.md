@@ -46,6 +46,7 @@ as the worked example.
 | 22 | Acceptance | Before going public: `/new-game` end to end with two non-platformer prompts (the lighthouse example from the README, from scratch in a fresh template copy, and one top-down idea), both playable on the SP via the Ports menu; `/setup` from zero in a fresh macOS user account; grep/secret scan for predecessor and personal data (word list in `docs/local/predecessor.md`). (Changed 2026-12-05, the developer's decision: only the scan before going public; the `/new-game` and `/setup` runs are dropped, reports from use instead, see `milestones/m7.md`.) |
 | 23 | Engine updates | None for now (YAGNI). Template copies are independent; a CHANGELOG records device lessons. An `/update-engine` skill only if actually needed later. |
 | 24 | Skills | Six skills in `.claude/skills/`, no prefix, listed in the README as the friend's journey: `/setup`, `/new-game` (grill, spec, milestones, autonomy choice), `/milestone <n>`, `/playtest`, `/perf`, `/deploy`. The predecessor's bootstrap command is dropped. Bench output names come from the contract (the predecessor's perf command read a stale path built from level and character). |
+| 25 | Browser | A game also runs in a browser through love.js (LÖVE 11.5 as WebAssembly), as a keyboard preview next to the handheld: `make web`, `make web-run`. love.js is fetched at a pinned commit and checked by SHA-256, not vendored. The engine keeps LuaJIT-only features optional (`bit` falls back to `src/core/purebit.lua`, `ffi` to `setSample`). No persistent saves in the browser. (Added 2026-12-05, `milestones/m8.md`. Changed the same day, `milestones/m9.md`: the game runs inside an own drawn handheld whose buttons carry their keys and take taps, so phones work too; it was keyboard only.) |
 
 ## Milestones
 
@@ -91,6 +92,12 @@ a friend's game gets that folder).
    LICENSE and git author, then publish (push only after the developer's
    explicit yes). On 2026-12-05 the acceptance run was dropped (`m7.md`):
    LICENSE, README status, publish; reports from use instead.
+8. **M8 Play in a browser** (added 2026-12-05, `m8.md`). `make web` and
+   `make web-run` with love.js (decision 25); `bit` and `ffi` optional in
+   the engine.
+9. **M9 A handheld in the browser** (added 2026-12-05, `m9.md`). The web
+   build's page: a drawn handheld with labelled, tappable buttons and a
+   controls legend from the game.
 
 ## Publishing safety (every milestone)
 
