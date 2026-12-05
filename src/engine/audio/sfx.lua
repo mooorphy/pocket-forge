@@ -7,7 +7,7 @@
 -- ready starts when it is. Every call is a no-op while nothing is loaded,
 -- so game code may call sfx in headless modes too. Fades run on the
 -- clock: audio never reaches screenshots or replays.
-local ffi = require("ffi")
+local hasFfi, ffi = pcall(require, "ffi")
 local config = require("src.config")
 local Music = require("src.core.music")
 local Synth = require("src.core.synth")
@@ -18,8 +18,18 @@ local floor = math.floor
 
 -- 16-bit mono SoundData written through its pointer: setSample is a C
 -- call per sample, several times slower for a load's worth of sound.
+-- In a browser (love.js) there is no ffi: a stand-in takes the same
+-- integer samples and hands them to setSample, which truncates sample *
+-- 32767; the half step away from zero lands it on the same integer.
 local function int16(data)
-    return ffi.cast("int16_t*", data:getFFIPointer())
+    if hasFfi then
+        return ffi.cast("int16_t*", data:getFFIPointer())
+    end
+    return setmetatable({}, {
+        __newindex = function(_, i, v)
+            data:setSample(i, (v + (v < 0 and -0.5 or 0.5)) / 32767)
+        end,
+    })
 end
 
 local function write(ptr, from, samples, a, b)
